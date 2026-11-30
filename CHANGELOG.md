@@ -1,5 +1,28 @@
 # Release Notes
 
+## 1.20.1 – 30. November 2026
+
+Einmal wie ein Kollege durchgeklickt (Demo-Daten, PC 1920/1366 px, Handy 412 px). Kleine Korrekturen, Berechnung unverändert.
+- **Import:** Der Spaltenvorschlag nahm für „dienstliche Kilometer“ die Spalte „Kilometerstand Start“, wenn sie weiter links
+  stand (auch beim mitgelieferten `BEISPIEL-FAHRTENBUCH.csv`: 45.100 km statt 68 km). Jetzt zuerst genaue Treffer, dann
+  Teiltreffer in der Reihenfolge der Aliase (`suggestMapping`, `lib/importer.ts`).
+- **Belegfoto:** Aus „Datum: 15.07.2026“ wurde „07.2026“ als Projektnummer vorgeschlagen. Die Projektnummer JJ.NNNN zählt
+  nicht mehr, wenn sie Teil eines Datums oder einer längeren Zahl ist (`lib/receipt-ocr.ts`).
+- **Abrechnung:** Spalte „Kürzungen“ zeigt „0,00 €“ statt „-0,00 €“. Abschlussprüfung: Datum der Einträge als „12.07.2026“
+  statt „2026-07-12“, „1 blockierender Fehler“ (Einzahl), „ungültig“ statt „nicht valide“.
+- **Bürokasse:** PDF ohne Ausgaben zeigt „- Ausgaben 0,00 €“ statt „-0,00 €“.
+- **Auswertungen:** Einzahl bei 1 („1 Monat mit Einträgen“, „1 Reisetag“ …).
+- **Datensicherung:** Revisionsprotokoll „1 Eintrag“, Bereich deutsch („Reise“, „Kosten“, „Einstellungen“ …) statt
+  `trip`/`settings`; Feld `tripId` als „Reisezuordnung“.
+- **Handy ohne Ordner-Funktion (Chrome auf Android, iPhone):** statt „Bitte in Edge oder Chrome öffnen“ jetzt „Auf Handy und
+  Tablet gibt es keinen SpesenKit-Ordner. Einträge gehen mit „An den PC senden“ an den PC“; Seitenleiste „Ordner nur am PC“.
+- **„du“ überall:** die letzten rund 20 Texte mit „Sie/Ihre“ (Ordner-Hinweis, Datensicherung, Import, Abschlussprüfung,
+  Übergabe, Update-Hinweis, Startseite) sprechen jetzt wie der Rest der Suite mit „du“ an.
+- **CSV mit Dezimalkomma:** `Reisekosten_<Monat>_<Version>.csv` und `Belegverzeichnis.csv` (im ZIP) schreiben Beträge als
+  „27,60“ und Kilometer als „12,5“ statt „27.6“ – deutsches Excel machte daraus ein Datum. Spalten, Reihenfolge und
+  Datumsformat bleiben; der Excel-Export hatte schon echte Zahlen. Test in `tests/exports.test.ts`.
+- **PDF-Fußzeile:** „Juli 2026“ statt „2026-07“.
+
 ## 1.20.0 – 27. November 2026
 
 Die Belegfotos vom Handy auf den PC oder zu jemand anderem zu bringen, ging bisher nur in der JSON-Sicherung (für Menschen

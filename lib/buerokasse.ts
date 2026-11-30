@@ -336,7 +336,7 @@ export function monatsblatt(records: KasseRecord[], monat: string): Monatsblatt 
   const zeilen = alle.filter((z) => z.record.datum.startsWith(monat));
   const bewegung = zeilen.filter((z) => z.record.art !== "anfangsbestand");
   const einnahmen = bewegung.filter((z) => z.wirkung > 0).reduce((s, z) => s + z.wirkung, 0);
-  const ausgaben = -bewegung.filter((z) => z.wirkung < 0).reduce((s, z) => s + z.wirkung, 0);
+  const ausgaben = -bewegung.filter((z) => z.wirkung < 0).reduce((s, z) => s + z.wirkung, 0) || 0; // || 0: keine „-0,00 €“ ohne Ausgaben
   return {
     monat, anfangsbestand: vorher, zeilen, einnahmen, ausgaben, endbestand: vorher + einnahmen - ausgaben,
     abschluss: records.find((r) => r.art === "abschluss" && r.monat === monat),

@@ -202,7 +202,7 @@ function render(data: StatementData, state: AppState, number: string, context: S
     doc.setPage(page); doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...muted);
     doc.text(doc.splitTextToSize(clean(number), 85)[0], M, 12); doc.text(clean(`${month} · ${sections.get(page) || 'Abrechnung'}`), 193, 12, { align: 'right' });
     doc.setDrawColor(220, 232, 245); doc.line(M, 17, 193, 17); doc.line(M, 281, 193, 281);
-    doc.text(doc.splitTextToSize(clean(`${state.settings.profileName || 'Name nicht hinterlegt'} · ${data.month}`), 138)[0], M, 287);
+    doc.text(doc.splitTextToSize(clean(`${state.settings.profileName || 'Name nicht hinterlegt'} · ${month}`), 138)[0], M, 287);
     doc.text(`Seite ${page} / ${total}`, 193, 287, { align: 'right' });
     doc.setFontSize(7); doc.setTextColor(...brand); doc.text(pdfCompanyName, M, 292);
     doc.setFontSize(6.5); doc.text('Spektron · SpesenKit', 193, 292, { align: 'right' });

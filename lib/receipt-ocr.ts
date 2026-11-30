@@ -156,7 +156,8 @@ export function parseReceiptText(rawText: string): ReceiptSuggestion {
       (gross ? 35 : 0) +
       (category !== "sonstige Nebenkosten" ? 20 : 5),
   );
-  const projects = [...new Set(rawText.match(/\b\d{2}\.\d{4}\b/g) || [])];
+  // Projektnummer JJ.NNNN – nicht der Schluss eines Datums („15.07.2026“ enthält „07.2026“).
+  const projects = [...new Set(rawText.match(/(?<![\d.,])\d{2}\.\d{4}(?![\d]|[.,]\d)/g) || [])];
   return {
     projectNumber: projects.length === 1 ? projects[0] : undefined,
     merchant,

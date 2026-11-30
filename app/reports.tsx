@@ -40,11 +40,11 @@ export function Reports({ state, month }: { state: AppState; month: string }) {
         </div>
         <div className="annual-counts" aria-label="Weitere Jahreskennzahlen">
           <span><b>{analysis.businessKm.toLocaleString("de-DE")} km</b> dienstliche Kilometer</span>
-          <span><b>{analysis.allowanceDayCount}</b> Tage mit Spesen</span>
-          <span><b>{analysis.tripCount}</b> eindeutige Dienstreisen</span>
-          <span><b>{analysis.travelDayCount}</b> Reisetage</span>
-          <span><b>{analysis.entryMonthCount}</b> Monate mit Einträgen</span>
-          <span><b>{analysis.closedMonthCount}</b> ausdrücklich abgeschlossene Monate</span>
+          <span><b>{analysis.allowanceDayCount}</b> {analysis.allowanceDayCount === 1 ? "Tag" : "Tage"} mit Spesen</span>
+          <span><b>{analysis.tripCount}</b> {analysis.tripCount === 1 ? "eindeutige Dienstreise" : "eindeutige Dienstreisen"}</span>
+          <span><b>{analysis.travelDayCount}</b> {analysis.travelDayCount === 1 ? "Reisetag" : "Reisetage"}</span>
+          <span><b>{analysis.entryMonthCount}</b> {analysis.entryMonthCount === 1 ? "Monat" : "Monate"} mit Einträgen</span>
+          <span><b>{analysis.closedMonthCount}</b> {analysis.closedMonthCount === 1 ? "ausdrücklich abgeschlossener Monat" : "ausdrücklich abgeschlossene Monate"}</span>
         </div>
       </section>
 

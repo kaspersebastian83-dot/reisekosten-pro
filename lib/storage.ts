@@ -180,7 +180,7 @@ export async function saveState(state: AppState, expected: AppState) {
     const current = normalizeState(await transaction.store.get("main"));
     // An older tab must never overwrite a newer import, receipt or snapshot.
     if (!sameStoredState(current, expected)) {
-      throw new Error("Die Daten wurden in einem anderen Tab geändert. Sichern Sie Ihre eigenen Änderungen als JSON und laden Sie die App anschließend neu. Der neuere Speicherstand wurde nicht überschrieben.");
+      throw new Error("Die Daten wurden in einem anderen Tab geändert. Sichere deine eigenen Änderungen als JSON und lade die App anschließend neu. Der neuere Speicherstand wurde nicht überschrieben.");
     }
     await transaction.store.put(stored, "main");
     await transaction.done;

@@ -18,15 +18,15 @@
     <div id="root">
       <main style="max-width:640px;margin:12vh auto;padding:24px;font-family:system-ui;color:#18211e" role="status">
         <h1>SpesenKit</h1>
-        <p id="startup-status">SpesenKit wird gestartet … Falls dieser Hinweis bestehen bleibt, prüfen Sie Ihre Verbindung und laden Sie die Seite erneut. Ihre lokalen Daten bleiben erhalten.</p>
+        <p id="startup-status">SpesenKit wird gestartet … Falls dieser Hinweis bestehen bleibt, prüfe deine Verbindung und lade die Seite erneut. Deine lokalen Daten bleiben erhalten.</p>
         <button type="button" onclick="location.reload()">Erneut laden</button>
-        <noscript>Bitte aktivieren Sie JavaScript, um Ihre lokalen Reisekosten zu öffnen.</noscript>
+        <noscript>Bitte aktiviere JavaScript, um deine lokalen Reisekosten zu öffnen.</noscript>
       </main>
     </div>
     <script>
       window.addEventListener("error", function () {
         var status = document.getElementById("startup-status");
-        if (status) status.textContent = "Die Anwendung konnte nicht geladen werden. Bitte prüfen Sie die Verbindung und laden Sie erneut. Ihre lokalen Daten bleiben erhalten.";
+        if (status) status.textContent = "Die Anwendung konnte nicht geladen werden. Bitte prüfe die Verbindung und lade erneut. Deine lokalen Daten bleiben erhalten.";
       }, true);
     </script>
     <script type="module" src="/src/main.tsx"></script>

@@ -72,7 +72,7 @@ export function checkStatementForClosing(state: AppState, month: string, snapsho
     const validation = validateTrip(trip);
     if (!manualTripInterval(trip)) issue(errors, 'interval', `${label}: Abfahrt und Rückkehr sind ungültig oder widersprüchlich.`, target);
     if (!finiteNumbers(trip) || trip.businessKm < 0 || trip.privateKm < 0 || (trip.manualAbsenceMinutes != null && trip.manualAbsenceMinutes < 0) || validation.includes('Kilometerstand Ende kleiner als Start')) {
-      issue(errors, 'trip-values', `${label}: Kilometer oder Abwesenheitskorrektur sind nicht valide.`, target);
+      issue(errors, 'trip-values', `${label}: Kilometer oder Abwesenheitskorrektur sind ungültig.`, target);
     }
     if (!projectNumber(trip.order)) issue(warnings, 'project', `${label}: Projektzuordnung ist unklar.`, target);
     if (['ungeprüft', 'importiert'].includes(trip.status)) issue(warnings, 'unreviewed', `${label}: Eintrag ist noch ungeprüft.`, target);
@@ -89,7 +89,7 @@ export function checkStatementForClosing(state: AppState, month: string, snapsho
     const target = { kind: 'expense' as const, id: expense.id };
     const label = `Kosten ${expense.date} · ${expense.description || expense.category || expense.id}`;
     if (!validDate(expense.date) || !finiteNumbers(expense) || expense.gross <= 0 || expense.net < 0 || expense.vat < 0 || expense.exchangeRate <= 0 || expense.businessShare < 0 || expense.businessShare > 100) {
-      issue(errors, 'expense-values', `${label}: Rechnungsdatum oder Beträge sind nicht valide.`, target);
+      issue(errors, 'expense-values', `${label}: Rechnungsdatum oder Beträge sind ungültig.`, target);
     }
     const linked = state.trips.find(t => t.id === expense.tripId && t.status !== 'storniert');
     // Bewusst ohne Reise/Projekt (Haken an der Kostenposition) oder Innendienst: keine Zuordnungshinweise.

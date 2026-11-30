@@ -92,7 +92,7 @@ try {
     const pdf=await download(page,'PDF');assert.equal(pdf.bytes.subarray(0,4).toString(),'%PDF');assert.ok((pdf.bytes.toString('latin1').match(/\/Type \/Page\b/g)||[]).length>=3);assert.ok(/\/Subtype \/Image/.test(pdf.bytes.toString('latin1')),'PDF embeds receipt image');assert.ok(pdf.bytes.toString('latin1').includes('Privatwagen'),'PDF uses reimbursed vehicle profile');
     const xlsx=await download(page,'Excel');assert.equal(xlsx.bytes.subarray(0,2).toString(),'PK');
     const {Workbook}=require('exceljs');const exported=new Workbook();await exported.xlsx.load(xlsx.bytes);assert.equal(exported.creator,'SpesenKit');assert.equal(exported.getWorksheet('Übersicht').getCell('A1').value,'Reisekostenabrechnung');
-    const csv=await download(page,'CSV');assert.match(csv.bytes.toString(),/11\.48/);assert.match(csv.bytes.toString(),/12\.5/);
+    const csv=await download(page,'CSV');assert.match(csv.bytes.toString(),/;11,48;/);assert.match(csv.bytes.toString(),/;12,50;/);
     const zip=await download(page,'ZIP + Belege');assert.equal(zip.bytes.subarray(0,2).toString(),'PK');
     await nav(page,'Einstellungen');await page.locator('.vehicle-list article').first().getByLabel('Fahrzeugart').selectOption('dienstwagen');await page.getByRole('button',{name:'Einstellungen speichern',exact:true}).click();await waitState(page,s=>s?.settings.vehicles[0].ownership==='dienstwagen');
     await nav(page,'Monatsübersicht');await page.getByRole('button',{name:/^(Spesenabrechnung erstellen|Abrechnung fortsetzen|Abrechnung ansehen)$/}).click();assert.match(await page.locator('.summary-grid').innerText(),/Kilometererstattung\s+11,48/);

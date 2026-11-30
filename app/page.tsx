@@ -222,7 +222,7 @@ export default function Home() {
         folder.afterLocalSave();
       } catch (error) {
         console.error("Lokales Speichern fehlgeschlagen", error);
-        setSaveError(`Änderungen konnten nicht lokal gespeichert werden. ${error instanceof Error ? error.message : "Bitte sichern Sie den aktuellen Stand als JSON und versuchen Sie das Speichern erneut."}`);
+        setSaveError(`Änderungen konnten nicht lokal gespeichert werden. ${error instanceof Error ? error.message : "Bitte sichere den aktuellen Stand als JSON und versuche das Speichern erneut."}`);
       }
     });
   }, [state, ready, saveRetry]);
@@ -294,7 +294,7 @@ export default function Home() {
         {loadError ? <>
           <h1>Lokale Daten konnten nicht geöffnet werden</h1>
           <p role="alert">{loadError}</p>
-          <p>Ihre gespeicherten Daten wurden nicht gelöscht oder überschrieben. Erlauben Sie lokalen Browserspeicher und schließen Sie gegebenenfalls andere App-Tabs. Löschen Sie keine Websitedaten.</p>
+          <p>Deine gespeicherten Daten wurden nicht gelöscht oder überschrieben. Erlaube lokalen Browserspeicher und schließe gegebenenfalls andere App-Tabs. Lösche keine Websitedaten.</p>
           <button className="primary" onClick={() => void readLocalState()}>Erneut versuchen</button>
         </> : <><span /><p>SpesenKit wird lokal geladen …</p></>}
       </div>
@@ -351,7 +351,7 @@ export default function Home() {
         <div className="privacy-note">
           <ShieldCheck size={18} />
           <div>
-            <b>Ihre Daten bleiben hier</b>
+            <b>Deine Daten bleiben hier</b>
             <span>Lokale Speicherung, keine Tracker.</span>
           </div>
         </div>

@@ -80,7 +80,7 @@ try {
     await page.reload(); await page.getByRole('heading', { name: 'Monatsübersicht', exact: true }).waitFor();
     assert.equal((await stored(page)).trips.length, 0);
     await hinweis.waitFor();
-    assert.match(await hinweis.innerText(), /Ihre Spesen liegen nur auf diesem Gerät\.\s*Noch keine Sicherung erstellt\./);
+    assert.match(await hinweis.innerText(), /Deine Spesen liegen nur auf diesem Gerät\.\s*Noch keine Sicherung erstellt\./);
     await hinweis.getByRole('button', { name: 'Sichern', exact: true }).click();
     await page.getByRole('heading', { name: 'Datensicherung', exact: true }).waitFor();
     await page.getByRole('button', { name: 'Sicherung herunterladen', exact: true }).click();
@@ -102,7 +102,7 @@ try {
   const pc = await offen(await browser.newContext({ viewport: { width: 1440, height: 1000 }, timezoneId: 'Europe/Berlin' }));
   await check('PC: keine Schnellleiste, Ordner-Hinweis wie bisher', async () => {
     assert.equal(await pc.page.getByRole('navigation', { name: 'Schnell erfassen' }).count(), 0);
-    assert.match(await pc.page.locator('.folder-banner').innerText(), /Ihre Spesen liegen bisher nur in diesem Browser[\s\S]*Ordner einrichten/);
+    assert.match(await pc.page.locator('.folder-banner').innerText(), /Deine Spesen liegen bisher nur in diesem Browser[\s\S]*Ordner einrichten/);
   });
   assert.deepEqual(pc.errors, []);
 } finally { await browser.close(); server.close(); }

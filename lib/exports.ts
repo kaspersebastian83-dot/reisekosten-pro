@@ -251,7 +251,9 @@ export function exportCsv(data: StatementData, state: AppState, bookingList = fa
         Währung: "EUR",
         Kostenstelle: r.trips[0]?.costCenter || "",
       }))
-    : (rowsForExport(data, state) as Record<string, unknown>[]);
+    // Dezimalkomma wie die Buchungsliste: Deutsches Excel liest „20.4“ sonst als Datum (20. Apr). Excel-Export bleibt Zahl.
+    : (rowsForExport(data, state) as Record<string, unknown>[]).map((row) => Object.fromEntries(Object.entries(row).map(([key, value]) =>
+        [key, typeof value !== "number" ? value : MONEY_COLUMNS.has(key) ? value.toFixed(2).replace(".", ",") : String(value).replace(".", ",")])));
   const csv = Papa.unparse(rows, { delimiter: ";" });
   deliver(
     new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8" }),
@@ -315,7 +317,7 @@ export async function zipFile(
   }
   zip.file('Belegverzeichnis.csv', '\ufeff' + Papa.unparse(entries.map(entry => ({
     Beleg: entry.number, Datum: entry.expense.date, Kostenart: entry.expense.category,
-    Beschreibung: entry.expense.description, Originalbetrag: entry.expense.gross,
+    Beschreibung: entry.expense.description, Originalbetrag: entry.expense.gross.toFixed(2).replace('.', ','),
     Währung: entry.expense.currency,
     Kurs: entry.expense.currency !== 'EUR' ? String(entry.expense.exchangeRate).replace('.', ',') : '', Kursquelle: entry.expense.currency !== 'EUR' ? entry.expense.exchangeRateSource || '' : '',
     Datei: entry.archivePath || '',
