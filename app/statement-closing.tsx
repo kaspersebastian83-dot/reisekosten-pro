@@ -29,7 +29,7 @@ export function StatementClosing({ state, month, snapshot, commit, edit }: {
   useEffect(() => { setDialog(null); }, [month]);
   // Gleichartige Hinweise zusammengefasst; große Gruppen eingeklappt (Fehler immer offen).
   const groupedList = (items: ClosingIssue[], openUpTo: number) => <div className="issue-groups">{groupClosingIssues(items).map(group => {
-    const list = <ul className="closing-issues">{group.items.map(({ label, issue }, index) => <li key={`${issue.code}-${index}`}><span>{label || issue.message}</span>{issue.target && <button className="ghost" onClick={() => edit(issue.target!)}>{issue.target.kind === 'trip' ? 'Reise bearbeiten' : 'Kosten bearbeiten'}</button>}</li>)}</ul>;
+    const list = <ul className="closing-issues">{group.items.map(({ label, issue }, index) => <li key={`${issue.code}-${index}`}><span>{(label || issue.message).replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3.$2.$1')}</span>{issue.target && <button className="ghost" onClick={() => edit(issue.target!)}>{issue.target.kind === 'trip' ? 'Reise bearbeiten' : 'Kosten bearbeiten'}</button>}</li>)}</ul>;
     const count = <span className="issue-count">{group.items.length === 1 ? '1 Eintrag' : `${group.items.length} Einträge`}</span>;
     return group.items.length <= openUpTo
       ? <div className="issue-group" key={group.title}><h5>{group.title}{count}</h5>{list}</div>
@@ -51,7 +51,7 @@ export function StatementClosing({ state, month, snapshot, commit, edit }: {
   return <section className="card closing-review" aria-label="Abschlussprüfung">
     <h3>Abschlussprüfung</h3>
     <p>Der gespeicherte Entwurf wird geprüft. Abschluss und Auszahlung sind getrennte Aktionen.</p>
-    {result.errors.length > 0 && <div className="closing-errors"><h4>{result.errors.length} blockierende Fehler – vor dem Abschluss beheben</h4>{groupedList(result.errors, Infinity)}<p>Bei einem veralteten oder älteren Entwurf oben „Neue Version erstellen“ verwenden. Die bisherige Version bleibt erhalten.</p></div>}
+    {result.errors.length > 0 && <div className="closing-errors"><h4>{result.errors.length === 1 ? '1 blockierender Fehler' : `${result.errors.length} blockierende Fehler`} – vor dem Abschluss beheben</h4>{groupedList(result.errors, Infinity)}<p>Bei einem veralteten oder älteren Entwurf oben „Neue Version erstellen“ verwenden. Die bisherige Version bleibt erhalten.</p></div>}
     {result.warnings.length > 0 && <div className="closing-warnings"><h4>{result.warnings.length} bestätigbare Hinweise in {groupClosingIssues(result.warnings).length} Gruppen</h4><p className="muted">Hinweise blockieren nicht. Prüfen Sie sie und beheben Sie, was sich beheben lässt; den Rest bestätigen Sie beim Abschluss.</p>{groupedList(result.warnings, 2)}</div>}
     {!result.errors.length && !result.warnings.length && <p>Keine bekannten Prüfprobleme.</p>}
     <button className="primary" ref={opener} disabled={!!result.errors.length || !snapshot} onClick={() => { setReviewed(false); setAccepted(false); setError(''); setDialog({ snapshot: structuredClone(snapshot!), result }); }}>Monatsabrechnung abschließen</button>

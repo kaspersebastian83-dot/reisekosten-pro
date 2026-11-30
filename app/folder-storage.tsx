@@ -424,7 +424,7 @@ export function FolderStatusLine({ folder, open }: { folder: FolderStorage; open
   const { status } = folder;
   const text = status.kind === "ok" ? { tone: "ok", title: status.pending ? "Wird im Ordner gespeichert …" : "Im SpesenKit-Ordner gespeichert", detail: `${status.name}${status.savedAt ? ` · ${time(status.savedAt)}` : ""}` }
     : status.kind === "none" ? { tone: "warn", title: "Nur in diesem Browser", detail: "SpesenKit-Ordner einrichten" }
-    : status.kind === "unsupported" ? { tone: "warn", title: "Nur in diesem Browser", detail: "Ordner nur mit Edge oder Chrome" }
+    : status.kind === "unsupported" ? { tone: "warn", title: "Nur in diesem Browser", detail: touchDevice() ? "Ordner nur am PC" : "Ordner nur mit Edge oder Chrome" }
     : status.kind === "checking" ? { tone: "info", title: "Ordner wird abgeglichen …", detail: status.name || FOLDER_NAME }
     : status.kind === "permission" ? { tone: "warn", title: "Ordnerzugriff bestätigen", detail: status.name }
     : { tone: "error", title: "Nicht im Ordner gespeichert", detail: "Bitte prüfen" };
@@ -524,7 +524,10 @@ export function FolderCard({ folder }: { folder: FolderStorage }) {
       <div><p className="eyebrow">Persönlicher Speicherort</p><h3 id="folder-card-title">SpesenKit-Ordner</h3></div>
       <span className={`status-pill ${status.kind === "ok" ? "ok" : ""}`}>{status.kind === "ok" ? <><CheckCircle2 size={14} /> verbunden</> : linked ? "Handlung nötig" : "nicht eingerichtet"}</span>
     </div>
-    {status.kind === "unsupported" ? <p>Dieser Browser kann keinen Ordner verwenden. Bitte SpesenKit in Microsoft Edge oder Google Chrome öffnen.</p> : <>
+    {status.kind === "unsupported" ? <p>{touchDevice()
+      // Android-Chrome und iPhone können keinen Ordner wählen – „in Chrome öffnen“ hilft dort nicht.
+      ? "Auf Handy und Tablet gibt es keinen SpesenKit-Ordner. Einträge gehen mit „An den PC senden“ an den PC – dort liegt der Ordner."
+      : "Dieser Browser kann keinen Ordner verwenden. Bitte SpesenKit in Microsoft Edge oder Google Chrome öffnen."}</p> : <>
       <p>Wählen Sie einmal Ihren persönlichen Mitarbeiterordner (zum Beispiel <code>H:\Mitarbeiter\Ihr Name</code>). SpesenKit legt darin den Ordner <code>{FOLDER_NAME}</code> an und speichert jede Änderung in <code>{FOLDER_NAME}/{DATA_DIR}/{DATA_FILE}</code>. So sind Ihre Daten auch nach dem Abmelden und an jedem Terminalserver da.</p>
       {status.kind === "ok" && <fieldset className="filing-formats"><legend>Nach dem Monatsabschluss automatisch ablegen in <code>{`${FOLDER_NAME}\\Spesen\\Jahr\\Monat`}</code></legend>
         {(Object.keys(filingFormatLabels) as FilingFormat[]).map((format) => <label key={format} className="check"><input type="checkbox" checked={folder.filingFormats[format]} onChange={(e) => void folder.setFilingFormats({ ...folder.filingFormats, [format]: e.target.checked })} />{filingFormatLabels[format]}</label>)}

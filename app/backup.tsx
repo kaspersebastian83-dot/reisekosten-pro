@@ -138,7 +138,7 @@ export function Backup({
             <p className="eyebrow">Revisionsprotokoll</p>
             <h3>Letzte Änderungen</h3>
           </div>
-          <span className="status-pill">{state.changes.length} Einträge</span>
+          <span className="status-pill">{state.changes.length === 1 ? "1 Eintrag" : `${state.changes.length} Einträge`}</span>
         </div>
         <div className="table-wrap">
           <table>
@@ -159,8 +159,8 @@ export function Backup({
                 .map((c) => (
                   <tr key={c.id}>
                     <td>{new Date(c.changedAt).toLocaleString("de-DE")}</td>
-                    <td>{c.entityType}</td>
-                    <td>{c.field}</td>
+                    <td>{({ trip: "Reise", expense: "Kosten", statement: "Abrechnung", settings: "Einstellungen", receipt: "Beleg" } as Record<string, string>)[c.entityType] || c.entityType}</td>
+                    <td>{c.field === "tripId" ? "Reisezuordnung" : c.field}</td>
                     <td>{c.reason}</td>
                     <td>{c.user}</td>
                   </tr>

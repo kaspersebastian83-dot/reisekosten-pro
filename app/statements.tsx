@@ -341,7 +341,7 @@ export function Statements({
                   </td>
                   <td>{r.totalKm}</td>
                   <td>{euro(r.allowanceBefore)}</td>
-                  <td>-{euro(r.breakfastCut + r.lunchCut + r.dinnerCut)}</td>
+                  <td>{r.breakfastCut + r.lunchCut + r.dinnerCut ? "-" : ""}{euro(r.breakfastCut + r.lunchCut + r.dinnerCut)}</td>
                   <td>
                     <b>{euro(r.allowanceAfter)}</b>
                   </td>

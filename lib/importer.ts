@@ -102,9 +102,10 @@ export function suggestMapping(headers: string[]) {
   if (isVimcarHeaders(headers)) return { ...vimcarMapping };
   const mapping: Record<string, string> = {};
   for (const [field] of canonicalFields) {
-    const found = headers.find((h) =>
-      aliases[field]?.some((a) => norm(h) === a || norm(h).includes(a)),
-    );
+    // Erst genaue Treffer, dann Teiltreffer in der Reihenfolge der Aliase – sonst nimmt „dienstliche Kilometer“ über den
+    // Alias „kilometer“ die Spalte „Kilometerstand Start“, nur weil sie weiter links steht.
+    const found = headers.find((h) => aliases[field]?.some((a) => norm(h) === a))
+      ?? aliases[field]?.map((a) => headers.find((h) => norm(h).includes(a))).find(Boolean);
     if (found) mapping[field] = found;
   }
   return mapping;
