@@ -8,6 +8,10 @@ Nachtrag zum Sweep (1.20.1), nur Vorschläge beim Import und in der Belegerkennu
   bereit ein. Kilometerstände (auch „Km-Stand“, „Tacho…“) werden jetzt nur noch als Kilometerstand Start/Ende
   zugeordnet – nicht als Strecke, nicht über „start“ als Startort und nicht über „ende“ als Rückkehrzeit. Genaue
   Spaltennamen wie „km“ oder „Kilometer“ gelten weiter (`suggestMapping`, `lib/importer.ts`).
+- **Import, Hinweis bei 0 km:** Ist keine Spalte für dienstliche Kilometer zugeordnet (z. B. Datei nur mit
+  Kilometerständen), zeigt die Vorschau oben „Keine Spalte für „dienstliche Kilometer“ zugeordnet – die Fahrten kommen
+  mit 0 km an“ mit Knopf „Zur Zuordnung“, und jede betroffene Zeile nennt es in der Erklärung. Die Zeilen bleiben
+  übernehmbar; der Hinweis wird nicht an der Fahrt gespeichert (`KEINE_STRECKE`, `app/import-wizard.tsx`).
 - **Belegfoto:** Auch „15/07.2026“ und „15-07.2026“ ergeben keine Projektnummer „07.2026“ mehr – Daten mit allen
   Trennzeichen, die die Datumserkennung kennt, zählen nicht als Projektnummer (`lib/receipt-ocr.ts`, Hinweis aus dem
   Codex-Review zu #64).

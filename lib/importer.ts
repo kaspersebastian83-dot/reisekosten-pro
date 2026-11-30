@@ -100,6 +100,9 @@ const norm = (s: unknown) =>
 
 const KM_STAND = new Set(["kmStart", "kmEnd"]);
 
+/** Vorschau-Hinweis, wenn keine Spalte für dienstliche Kilometer zugeordnet ist (z. B. Datei nur mit Kilometerständen). */
+export const KEINE_STRECKE = "Keine Spalte für dienstliche Kilometer zugeordnet – kommt mit 0 km. Spalte unter „Zuordnung“ wählen oder km nach dem Import eintragen.";
+
 export function suggestMapping(headers: string[]) {
   if (isVimcarHeaders(headers)) return { ...vimcarMapping };
   const mapping: Record<string, string> = {};
@@ -505,7 +508,9 @@ export function rowsToTrips(
       duplicates++;
       continue;
     }
-    review.push({ index, ...preview, status: "ready", reason: trip.warnings.join(" · ") || "Bereit zur Übernahme", trip, date, classification: trip.tripType });
+    // Nur Hinweis in der Vorschau, nicht in trip.warnings: nach dem Eintragen der km soll nichts davon in Monat/Abrechnung bleiben.
+    const hinweise = [...trip.warnings, ...(!mapping.businessKm && !trip.businessKm ? [KEINE_STRECKE] : [])];
+    review.push({ index, ...preview, status: "ready", reason: hinweise.join(" · ") || "Bereit zur Übernahme", trip, date, classification: trip.tripType });
     trips.push(trip);
   }
   return {

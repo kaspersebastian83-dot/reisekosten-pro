@@ -23,7 +23,7 @@ Kosten und Belege und erzeugt PDF-, Excel-, CSV- und ZIP-Exporte sowie eine Buch
 ## Aktueller Stand in Kürze (1.20.2)
 
 - **1.20.2 – Import und Belegfoto:** Kilometerstände werden nicht mehr als Strecke, Startort oder Rückkehrzeit
-  vorgeschlagen; keine Projektnummer mehr aus Daten wie „15/07.2026“.
+  vorgeschlagen, Hinweis in der Vorschau bei fehlender Spalte für dienstliche Kilometer; keine Projektnummer mehr aus Daten wie „15/07.2026“.
 - **1.20.1 – Durchgeklickt (Sweep 30.11.2026):** kleine Anzeige- und Wortkorrekturen, Spaltenvorschlag beim Import, Projektnummer
   im Belegfoto, „du“ in allen Texten, CSV mit Dezimalkomma; Einzelheiten im [CHANGELOG](CHANGELOG.md).
 - **1.20.0 – Belegfotos als ZIP:** Datensicherung → „Belegfotos als ZIP“ gibt alle Belegfotos (Kosten und Beleg-Eingang,
