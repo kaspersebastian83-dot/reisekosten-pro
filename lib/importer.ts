@@ -48,8 +48,8 @@ const aliases: Record<string, string[]> = {
   costCenter: ["kostenstelle", "kst"],
   plate: ["kennzeichen", "kfz"],
   vehicle: ["fahrzeug", "auto"],
-  kmStart: ["kilometerstand start", "km stand start", "kmstart"],
-  kmEnd: ["kilometerstand ende", "km stand ende", "kmende"],
+  kmStart: ["kilometerstand start", "kilometer stand start", "km stand start", "kmstart"],
+  kmEnd: ["kilometerstand ende", "kilometer stand ende", "km stand ende", "kmende"],
   businessKm: [
     "dienstliche kilometer",
     "geschäftlich km",
@@ -112,7 +112,7 @@ export function suggestMapping(headers: string[]) {
     // Kilometerstände (Tacho) gehören nur zu kmStart/kmEnd – bei Teiltreffern sonst ausgeschlossen. Sonst wird
     // „Kilometerstand Start“ zur Strecke (45.100 km) oder über „start“ zum Startort, „… Ende“ über „ende“ zur Rückkehrzeit.
     // Genaue Spaltennamen wie „km“ oder „Kilometer“ gehen weiter über den ersten Durchgang.
-    const odometer = (h: string) => !KM_STAND.has(field) && /kilometerstand|km ?stand|kmstart|kmende|tacho/.test(norm(h));
+    const odometer = (h: string) => !KM_STAND.has(field) && /kilometer ?stand|km ?stand|kmstart|kmende|tacho/.test(norm(h));
     const found = headers.find((h) => aliases[field]?.some((a) => norm(h) === a))
       ?? aliases[field]?.map((a) => headers.find((h) => !odometer(h) && norm(h).includes(a))).find(Boolean);
     if (found) mapping[field] = found;

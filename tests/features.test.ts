@@ -40,6 +40,11 @@ describe("Importprüfung", () => {
     expect(suggestMapping(["Datum", "Kilometerstand Start", "gefahrene Kilometer gesamt"]).businessKm).toBe("gefahrene Kilometer gesamt");
     const nurStaende = suggestMapping(["Datum", "Abfahrt", "Zielort", "Kilometerstand Start", "Kilometerstand Ende"]);
     expect([nurStaende.startPlace, nurStaende.endTime, nurStaende.kmStart, nurStaende.kmEnd]).toEqual([undefined, undefined, "Kilometerstand Start", "Kilometerstand Ende"]);
+    // Codex-Hinweis zu #65: Schreibweise mit Bindestrich/Leerzeichen („Kilometer-Stand“, „Kilometer Stand“)
+    for (const [start, ende] of [["Kilometer-Stand Start", "Kilometer-Stand Ende"], ["Kilometer Stand Start", "Kilometer Stand Ende"]]) {
+      const m = suggestMapping(["Datum", "Abfahrt", "Zielort", start, ende]);
+      expect([m.businessKm, m.startPlace, m.endTime, m.kmStart, m.kmEnd]).toEqual([undefined, undefined, undefined, start, ende]);
+    }
   });
   it("weist in der Vorschau auf fehlende Spalte für dienstliche Kilometer hin, ohne es an der Fahrt zu speichern", () => {
     const zeile = { Datum: "14.07.2026", Abfahrt: "08:00", Zielort: "Bonn", Reisezweck: "Ortstermin", "Kilometerstand Start": "45100", "Kilometerstand Ende": "45168" };
