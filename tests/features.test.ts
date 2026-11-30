@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { DayDetails } from "../app/calculation-details";
 import { describe, expect, it } from "vitest";
 import { buildStatement, calculateDay, round2 } from "../lib/calculations";
-import { csvRecordLines, parseImportFile, rowsToTrips, suggestMapping } from "../lib/importer";
+import { KEINE_STRECKE, csvRecordLines, parseImportFile, rowsToTrips, suggestMapping } from "../lib/importer";
 import { demoState } from "../lib/demo";
 import { normalizeState } from "../lib/storage";
 
@@ -30,6 +30,32 @@ describe("Importprüfung", () => {
   it("erhält optionale Leerzeiten und Excel-Uhrzeiten", () => {
     expect(rowsToTrips([{ ...source, start: "", end: "" }], mapping, []).review[0].status).toBe("ready");
     expect(rowsToTrips([{ ...source, start: 0.5 }], mapping, []).trips[0].startTime).toBe("12:00");
+  });
+  it("nimmt Kilometerstände nie als Strecke, genaue Spalten „km“/„Kilometer“ weiter", () => {
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "Kilometerstand Ende"]).businessKm).toBeUndefined();
+    expect(suggestMapping(["Datum", "Km-Stand Start", "Km-Stand Ende", "Tachostand"]).businessKm).toBeUndefined();
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "Kilometerstand Ende", "dienstliche Kilometer"]).businessKm).toBe("dienstliche Kilometer");
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "km"]).businessKm).toBe("km");
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "Kilometer"]).businessKm).toBe("Kilometer");
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "gefahrene Kilometer gesamt"]).businessKm).toBe("gefahrene Kilometer gesamt");
+    const nurStaende = suggestMapping(["Datum", "Abfahrt", "Zielort", "Kilometerstand Start", "Kilometerstand Ende"]);
+    expect([nurStaende.startPlace, nurStaende.endTime, nurStaende.kmStart, nurStaende.kmEnd]).toEqual([undefined, undefined, "Kilometerstand Start", "Kilometerstand Ende"]);
+    // Codex-Hinweis zu #65: Schreibweise mit Bindestrich/Leerzeichen („Kilometer-Stand“, „Kilometer Stand“)
+    for (const [start, ende] of [["Kilometer-Stand Start", "Kilometer-Stand Ende"], ["Kilometer Stand Start", "Kilometer Stand Ende"]]) {
+      const m = suggestMapping(["Datum", "Abfahrt", "Zielort", start, ende]);
+      expect([m.businessKm, m.startPlace, m.endTime, m.kmStart, m.kmEnd]).toEqual([undefined, undefined, undefined, start, ende]);
+    }
+  });
+  it("weist in der Vorschau auf fehlende Spalte für dienstliche Kilometer hin, ohne es an der Fahrt zu speichern", () => {
+    const zeile = { Datum: "14.07.2026", Abfahrt: "08:00", Zielort: "Bonn", Reisezweck: "Ortstermin", "Kilometerstand Start": "45100", "Kilometerstand Ende": "45168" };
+    const ohne = rowsToTrips([zeile], suggestMapping(Object.keys(zeile)), []);
+    expect(ohne.review[0].status).toBe("ready");
+    expect(ohne.review[0].reason).toContain(KEINE_STRECKE);
+    expect(ohne.trips[0].businessKm).toBe(0);
+    expect(ohne.trips[0].warnings).not.toContain(KEINE_STRECKE);
+    const mit = rowsToTrips([{ ...zeile, km: "68" }], suggestMapping([...Object.keys(zeile), "km"]), []);
+    expect(mit.trips[0].businessKm).toBe(68);
+    expect(mit.review[0].reason).not.toContain(KEINE_STRECKE);
   });
   it("zeigt private und Arbeitsweg-Zeilen mit Gründen", () => {
     const headers = ["Abfahrt_datum", "Abfahrt_uhrzeit", "Ankunft_datum", "Ankunft_uhrzeit", "Betrieb_km", "Arbeitsweg_km", "Privat_km"];

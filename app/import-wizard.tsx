@@ -260,6 +260,9 @@ export function ImportWizard({
               <div><b>{eligible.filter((row) => row.trip!.warnings.length).length}</b><span>Mit Prüfhinweisen</span></div>
             </div>
             {parseWarning && <p className="warning-line">{parseWarning} · fehlerhafte Zeilen bitte in der Quelle korrigieren.</p>}
+            {!mapping.businessKm && eligible.length > 0 && <p className="warning-line no-route-column">
+              Keine Spalte für „dienstliche Kilometer“ zugeordnet – die Fahrten kommen mit 0 km an. Kilometerstände zählen nicht als
+              Strecke.{" "}<button className="ghost" onClick={() => setStep(3)}>Zur Zuordnung</button></p>}
             <div className="review-controls">
               <label>Status filtern<select value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="all">Alle Zeilen</option><option value="ready">Bereit</option><option value="duplicate">Duplikate</option>

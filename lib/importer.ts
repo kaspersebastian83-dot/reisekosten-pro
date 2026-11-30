@@ -48,8 +48,8 @@ const aliases: Record<string, string[]> = {
   costCenter: ["kostenstelle", "kst"],
   plate: ["kennzeichen", "kfz"],
   vehicle: ["fahrzeug", "auto"],
-  kmStart: ["kilometerstand start", "km stand start", "kmstart"],
-  kmEnd: ["kilometerstand ende", "km stand ende", "kmende"],
+  kmStart: ["kilometerstand start", "kilometer stand start", "km stand start", "kmstart"],
+  kmEnd: ["kilometerstand ende", "kilometer stand ende", "km stand ende", "kmende"],
   businessKm: [
     "dienstliche kilometer",
     "geschäftlich km",
@@ -98,14 +98,23 @@ const norm = (s: unknown) =>
     .replace(/[._-]+/g, " ")
     .replace(/\s+/g, " ");
 
+const KM_STAND = new Set(["kmStart", "kmEnd"]);
+
+/** Vorschau-Hinweis, wenn keine Spalte für dienstliche Kilometer zugeordnet ist (z. B. Datei nur mit Kilometerständen). */
+export const KEINE_STRECKE = "Keine Spalte für dienstliche Kilometer zugeordnet – kommt mit 0 km. Spalte unter „Zuordnung“ wählen oder km nach dem Import eintragen.";
+
 export function suggestMapping(headers: string[]) {
   if (isVimcarHeaders(headers)) return { ...vimcarMapping };
   const mapping: Record<string, string> = {};
   for (const [field] of canonicalFields) {
     // Erst genaue Treffer, dann Teiltreffer in der Reihenfolge der Aliase – sonst nimmt „dienstliche Kilometer“ über den
     // Alias „kilometer“ die Spalte „Kilometerstand Start“, nur weil sie weiter links steht.
+    // Kilometerstände (Tacho) gehören nur zu kmStart/kmEnd – bei Teiltreffern sonst ausgeschlossen. Sonst wird
+    // „Kilometerstand Start“ zur Strecke (45.100 km) oder über „start“ zum Startort, „… Ende“ über „ende“ zur Rückkehrzeit.
+    // Genaue Spaltennamen wie „km“ oder „Kilometer“ gehen weiter über den ersten Durchgang.
+    const odometer = (h: string) => !KM_STAND.has(field) && /kilometer ?stand|km ?stand|kmstart|kmende|tacho/.test(norm(h));
     const found = headers.find((h) => aliases[field]?.some((a) => norm(h) === a))
-      ?? aliases[field]?.map((a) => headers.find((h) => norm(h).includes(a))).find(Boolean);
+      ?? aliases[field]?.map((a) => headers.find((h) => !odometer(h) && norm(h).includes(a))).find(Boolean);
     if (found) mapping[field] = found;
   }
   return mapping;
@@ -499,7 +508,9 @@ export function rowsToTrips(
       duplicates++;
       continue;
     }
-    review.push({ index, ...preview, status: "ready", reason: trip.warnings.join(" · ") || "Bereit zur Übernahme", trip, date, classification: trip.tripType });
+    // Nur Hinweis in der Vorschau, nicht in trip.warnings: nach dem Eintragen der km soll nichts davon in Monat/Abrechnung bleiben.
+    const hinweise = [...trip.warnings, ...(!mapping.businessKm && !trip.businessKm ? [KEINE_STRECKE] : [])];
+    review.push({ index, ...preview, status: "ready", reason: hinweise.join(" · ") || "Bereit zur Übernahme", trip, date, classification: trip.tripType });
     trips.push(trip);
   }
   return {
