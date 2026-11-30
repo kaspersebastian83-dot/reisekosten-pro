@@ -31,6 +31,16 @@ describe("Importprüfung", () => {
     expect(rowsToTrips([{ ...source, start: "", end: "" }], mapping, []).review[0].status).toBe("ready");
     expect(rowsToTrips([{ ...source, start: 0.5 }], mapping, []).trips[0].startTime).toBe("12:00");
   });
+  it("nimmt Kilometerstände nie als Strecke, genaue Spalten „km“/„Kilometer“ weiter", () => {
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "Kilometerstand Ende"]).businessKm).toBeUndefined();
+    expect(suggestMapping(["Datum", "Km-Stand Start", "Km-Stand Ende", "Tachostand"]).businessKm).toBeUndefined();
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "Kilometerstand Ende", "dienstliche Kilometer"]).businessKm).toBe("dienstliche Kilometer");
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "km"]).businessKm).toBe("km");
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "Kilometer"]).businessKm).toBe("Kilometer");
+    expect(suggestMapping(["Datum", "Kilometerstand Start", "gefahrene Kilometer gesamt"]).businessKm).toBe("gefahrene Kilometer gesamt");
+    const nurStaende = suggestMapping(["Datum", "Abfahrt", "Zielort", "Kilometerstand Start", "Kilometerstand Ende"]);
+    expect([nurStaende.startPlace, nurStaende.endTime, nurStaende.kmStart, nurStaende.kmEnd]).toEqual([undefined, undefined, "Kilometerstand Start", "Kilometerstand Ende"]);
+  });
   it("zeigt private und Arbeitsweg-Zeilen mit Gründen", () => {
     const headers = ["Abfahrt_datum", "Abfahrt_uhrzeit", "Ankunft_datum", "Ankunft_uhrzeit", "Betrieb_km", "Arbeitsweg_km", "Privat_km"];
     const rows = [{ Abfahrt_datum: source.date, Betrieb_km: 0, Arbeitsweg_km: 10, Privat_km: 0 }, { Abfahrt_datum: source.date, Betrieb_km: 0, Arbeitsweg_km: 0, Privat_km: 10 }];

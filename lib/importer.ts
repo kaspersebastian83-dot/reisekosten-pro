@@ -98,14 +98,20 @@ const norm = (s: unknown) =>
     .replace(/[._-]+/g, " ")
     .replace(/\s+/g, " ");
 
+const KM_STAND = new Set(["kmStart", "kmEnd"]);
+
 export function suggestMapping(headers: string[]) {
   if (isVimcarHeaders(headers)) return { ...vimcarMapping };
   const mapping: Record<string, string> = {};
   for (const [field] of canonicalFields) {
     // Erst genaue Treffer, dann Teiltreffer in der Reihenfolge der Aliase – sonst nimmt „dienstliche Kilometer“ über den
     // Alias „kilometer“ die Spalte „Kilometerstand Start“, nur weil sie weiter links steht.
+    // Kilometerstände (Tacho) gehören nur zu kmStart/kmEnd – bei Teiltreffern sonst ausgeschlossen. Sonst wird
+    // „Kilometerstand Start“ zur Strecke (45.100 km) oder über „start“ zum Startort, „… Ende“ über „ende“ zur Rückkehrzeit.
+    // Genaue Spaltennamen wie „km“ oder „Kilometer“ gehen weiter über den ersten Durchgang.
+    const odometer = (h: string) => !KM_STAND.has(field) && /kilometerstand|km ?stand|kmstart|kmende|tacho/.test(norm(h));
     const found = headers.find((h) => aliases[field]?.some((a) => norm(h) === a))
-      ?? aliases[field]?.map((a) => headers.find((h) => norm(h).includes(a))).find(Boolean);
+      ?? aliases[field]?.map((a) => headers.find((h) => !odometer(h) && norm(h).includes(a))).find(Boolean);
     if (found) mapping[field] = found;
   }
   return mapping;

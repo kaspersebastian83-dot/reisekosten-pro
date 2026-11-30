@@ -1,5 +1,17 @@
 # Release Notes
 
+## 1.20.2 – 30. November 2026
+
+Nachtrag zum Sweep (1.20.1), nur Vorschläge beim Import und in der Belegerkennung – Berechnung unverändert.
+- **Import, Kilometerstände:** Stand in der Datei nur „Kilometerstand Start“/„Kilometerstand Ende“ und keine Spalte für die
+  Strecke, schlug der Import weiter 45.100 dienstliche Kilometer vor (Teiltreffer „kilometer“) und stufte die Zeile als
+  bereit ein. Kilometerstände (auch „Km-Stand“, „Tacho…“) werden jetzt nur noch als Kilometerstand Start/Ende
+  zugeordnet – nicht als Strecke, nicht über „start“ als Startort und nicht über „ende“ als Rückkehrzeit. Genaue
+  Spaltennamen wie „km“ oder „Kilometer“ gelten weiter (`suggestMapping`, `lib/importer.ts`).
+- **Belegfoto:** Auch „15/07.2026“ und „15-07.2026“ ergeben keine Projektnummer „07.2026“ mehr – Daten mit allen
+  Trennzeichen, die die Datumserkennung kennt, zählen nicht als Projektnummer (`lib/receipt-ocr.ts`, Hinweis aus dem
+  Codex-Review zu #64).
+
 ## 1.20.1 – 30. November 2026
 
 Einmal wie ein Kollege durchgeklickt (Demo-Daten, PC 1920/1366 px, Handy 412 px). Kleine Korrekturen, Berechnung unverändert.

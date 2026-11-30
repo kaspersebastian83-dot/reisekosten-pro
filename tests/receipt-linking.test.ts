@@ -38,6 +38,10 @@ describe('Projekt- und zeitraumbezogene Belegzuordnung', () => {
     expect(parseReceiptText('Projekt 26.0123 / 26.0124').projectNumber).toBeUndefined();
     expect(parseReceiptText('Hotel Frühstück 20.10.2026 bis 21.10.2026')).not.toHaveProperty('breakfastIncluded');
   });
+  it.each(['15.07.2026', '15/07.2026', '15-07.2026', '15/07/2026'])('takes no project number from the date %s', date => {
+    expect(parseReceiptText(`Parkhaus Datum: ${date} Summe 12,50`).projectNumber).toBeUndefined();
+    expect(parseReceiptText(`Parkhaus ${date} Projekt 26.0123 Summe 12,50`).projectNumber).toBe('26.0123');
+  });
   it('keeps actual project reference, inbox and receipt synchronized without editing a snapshot', () => {
     const state=demoState(); const e=expense({tripId:'a',...hotel});
     state.expenses=[e];state.receiptInbox=[{id:'inbox',receipt:{id:'r',name:'test.pdf',type:'application/pdf',size:5,hash:'hash',dataUrl:'data:application/pdf;base64,AA=='},capturedAt:'2026-10-29',status:'zugeordnet',expenseId:e.id,tripId:'old',suggestion:{confidence:0},notes:''}];
