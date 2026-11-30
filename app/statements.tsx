@@ -477,8 +477,8 @@ export function Statements({
           <div>
             <b>Abrechnung gesperrt</b>
             <p>
-              Freigegebene Werte bleiben unverändert. Für Korrekturen erstellen
-              Sie nach einer Änderung eine neue Version.
+              Freigegebene Werte bleiben unverändert. Für Korrekturen erstellst
+              du nach einer Änderung eine neue Version.
             </p>
           </div>
           <span>Version {existing.version}</span>

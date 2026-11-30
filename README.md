@@ -23,7 +23,7 @@ Kosten und Belege und erzeugt PDF-, Excel-, CSV- und ZIP-Exporte sowie eine Buch
 ## Aktueller Stand in Kürze (1.20.1)
 
 - **1.20.1 – Durchgeklickt (Sweep 30.11.2026):** kleine Anzeige- und Wortkorrekturen, Spaltenvorschlag beim Import, Projektnummer
-  im Belegfoto; Einzelheiten im [CHANGELOG](CHANGELOG.md).
+  im Belegfoto, „du“ in allen Texten, CSV mit Dezimalkomma; Einzelheiten im [CHANGELOG](CHANGELOG.md).
 - **1.20.0 – Belegfotos als ZIP:** Datensicherung → „Belegfotos als ZIP“ gibt alle Belegfotos (Kosten und Beleg-Eingang,
   wahlweise ein Monat) als Bilddateien mit `Belegliste.csv` aus – zum Teilen oder Herunterladen; nur lesend
   (`lib/belege-zip.ts`).

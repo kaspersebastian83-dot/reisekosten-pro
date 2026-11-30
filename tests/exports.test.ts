@@ -102,6 +102,13 @@ describe('Restpunkte der Durchsicht (1.8.6)', () => {
     expect(data.totals.companyPaid).toBe(19);
     expect(data.totals.grandTotal).toBe(Math.round((data.totals.allowance + data.totals.mileage + 95 + 19) * 100) / 100);
   });
+  it('CSV mit Dezimalkomma (deutsches Excel liest „20.4“ sonst als Datum)', async () => {
+    const files = downloads(); const state = demoState();
+    exportCsv(buildStatement(state, '2026-07'), state, false);
+    const csv = Papa.parse<Record<string, string>>((await files[0].blob.text()).replace(/^﻿/, ''), { header: true, delimiter: ';', skipEmptyLines: true });
+    const tag = csv.data.find(row => row.Datum === '2026-07-02')!;
+    expect([tag.Kilometererstattung, tag.Mittagessenkürzung, tag.SpesenNachKürzung, tag.OffenerBetrag, tag.Abwesenheitsminuten]).toEqual(['27,60', '11,20', '2,80', '42,40', '510']);
+  });
   it('Buchungsliste ohne 0,00-Zeilen; Buchungstext ohne leere Teile', async () => {
     const files = downloads(); const { state } = fixture();
     state.trips = [];

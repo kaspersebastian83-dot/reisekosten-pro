@@ -358,7 +358,7 @@ export function ImportWizard({
       <aside className="side-help">
         <h3>Was passiert beim Import?</h3>
         <ol>
-          <li>Die Datei wird nur in Ihrem Browser gelesen.</li>
+          <li>Die Datei wird nur in deinem Browser gelesen.</li>
           <li>Spalten werden automatisch vorgeschlagen.</li>
           <li>Duplikate werden anhand mehrerer Merkmale verhindert.</li>
           <li>Unklare Abwesenheitszeiten bleiben zur Bestätigung offen.</li>

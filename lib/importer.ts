@@ -132,7 +132,7 @@ export async function parseImportFile(file: File): Promise<{
   const lower = file.name.toLowerCase();
   if (lower.endsWith(".pdf"))
     throw new Error(
-      "Der Vimcar-PDF-Export enthält keine Abfahrts- und Ankunftszeiten. Eine zuverlässige Spesenberechnung ist daraus nicht möglich. Bitte laden Sie den CSV-Export desselben Zeitraums hoch und bewahren Sie den PDF-Bericht separat als Nachweis auf.",
+      "Der Vimcar-PDF-Export enthält keine Abfahrts- und Ankunftszeiten. Eine zuverlässige Spesenberechnung ist daraus nicht möglich. Bitte lade den CSV-Export desselben Zeitraums hoch und bewahre den PDF-Bericht separat als Nachweis auf.",
     );
   if (lower.endsWith(".csv")) {
     const text = (await file.text()).replace(/^\uFEFF/, "");
@@ -166,7 +166,7 @@ export async function parseImportFile(file: File): Promise<{
   }
   if (!/\.xlsx$/i.test(lower))
     throw new Error(
-      "Unterstützt werden XLSX und CSV. Für Vimcar verwenden Sie bitte den CSV-Export mit Abfahrts- und Ankunftszeiten.",
+      "Unterstützt werden XLSX und CSV. Für Vimcar bitte den CSV-Export mit Abfahrts- und Ankunftszeiten.",
     );
   const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();

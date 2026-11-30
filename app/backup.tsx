@@ -90,8 +90,8 @@ export function Backup({
         </div>
         <h2>Sicherung wiederherstellen</h2>
         <p>
-          Vor dem Einspielen wird die vorhandene Datenbank ersetzt. Erstellen
-          Sie vorher eine aktuelle Sicherung.
+          Vor dem Einspielen wird die vorhandene Datenbank ersetzt. Erstelle
+          vorher eine aktuelle Sicherung.
         </p>
         {!handoff.phone && <p className="muted">Nur hinzufügen statt ersetzen: „Vom Handy übernehmen“ nimmt auch eine JSON-Sicherung an.</p>}
         <input

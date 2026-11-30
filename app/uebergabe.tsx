@@ -105,7 +105,7 @@ export function HandoffSendCard({ handoff }: { handoff: Handoff }) {
   return <section className="card backup-card handoff-card" aria-label="An den PC senden">
     <div className="backup-icon"><Send /></div>
     <h2>An den PC senden</h2>
-    <p>Schickt die Reisen, Kosten und Belegfotos dieses Geräts an Ihren PC – zum Beispiel über OneDrive oder per Mail an sich selbst. Am PC unter Datensicherung „Vom Handy übernehmen“ wählen. Die Einträge bleiben auf diesem Gerät.</p>
+    <p>Schickt die Reisen, Kosten und Belegfotos dieses Geräts an deinen PC – zum Beispiel über OneDrive oder per Mail an dich selbst. Am PC unter Datensicherung „Vom Handy übernehmen“ wählen. Die Einträge bleiben auf diesem Gerät.</p>
     <p className="handoff-status" role="status"><b>{!total ? "Noch nichts erfasst." : open ? `${eintraege(open)} noch nicht gesendet.` : "Alles gesendet."}</b>{last ? ` Zuletzt gesendet: ${tagDe(last)}.` : ""}</p>
     <button className="primary" disabled={handoff.busy || !open} onClick={() => handoff.send()}><Send size={18} />An den PC senden</button>
     {total > 0 && <button className="link" disabled={handoff.busy} onClick={() => handoff.send(true)}>Alles erneut senden</button>}
@@ -163,7 +163,7 @@ export function HandoffImportCard({ state, setState, notify, folder }: { state: 
   return <section className="card backup-card handoff-card" aria-label="Vom Handy übernehmen">
     <div className="backup-icon"><Smartphone /></div>
     <h2>Vom Handy übernehmen</h2>
-    <p>Fügt Reisen, Kosten und Belegfotos hinzu, die auf dem Handy mit „An den PC senden“ verschickt wurden. Der Bestand hier wird <b>nicht ersetzt</b>; vor dem Übernehmen sehen Sie, was dazukommt.</p>
+    <p>Fügt Reisen, Kosten und Belegfotos hinzu, die auf dem Handy mit „An den PC senden“ verschickt wurden. Der Bestand hier wird <b>nicht ersetzt</b>; vor dem Übernehmen siehst du, was dazukommt.</p>
     <p className="muted">Geht auch mit der JSON-Sicherung des Handys („Sicherung herunterladen“): Reisen, Kosten und Belegfotos daraus kommen dazu.</p>
     <button className="ghost" onClick={waehlen}><Upload size={18} />Datei vom Handy wählen</button>
     {vorschau && bericht && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !working) setVorschau(null); }}>

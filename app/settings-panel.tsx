@@ -199,7 +199,7 @@ export function SettingsPanel({
             <b>Die Auswahl gilt je Fahrt</b>
             <p>
               Für einen Dienstwagen wird keine persönliche Kilometerpauschale
-              berechnet. Beim Privatwagen wählen Sie Kilometerpauschale oder
+              berechnet. Beim Privatwagen wählst du Kilometerpauschale oder
               tatsächliche Fahrzeugkosten.
             </p>
           </div>

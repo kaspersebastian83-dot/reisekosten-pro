@@ -70,7 +70,7 @@ export function UpdateNotice({ canUpdate, prepare }: { canUpdate: (discard: bool
   if (!waiting) return null;
   if (deferred) return <button className="link update-reminder" onClick={() => setDeferred(false)}>Neue Version verfügbar · Update anzeigen</button>;
   return <section className="notice update-notice" role="status" aria-label="App aktualisieren">
-    <div><b>Neue Version verfügbar</b><p>{message || "Ihre gespeicherten Daten und Belege bleiben erhalten."}</p>
+    <div><b>Neue Version verfügbar</b><p>{message || "Deine gespeicherten Daten und Belege bleiben erhalten."}</p>
       {blocked && <p>„Verwerfen“ betrifft nur ungespeicherte Eingaben in diesem Tab. Bei Speicherfehlern zuerst eine JSON-Sicherung erstellen und erneut speichern.</p>}
     </div>
     <div className="update-actions">
