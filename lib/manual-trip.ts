@@ -26,7 +26,7 @@ export function manualTripInterval(trip: Trip) {
 export function manualTripErrors(trip: Trip, originalProject?: string) {
   const errors: string[] = [];
   // Legacy/imported project references remain editable without rewriting them.
-  if (!projectPlace(trip.order) && (originalProject === undefined || trip.order !== originalProject)) errors.push('Projekt im Format 26.0123 Musterstadt angeben.');
+  if (!trip.noProject && !projectPlace(trip.order) && (originalProject === undefined || trip.order !== originalProject)) errors.push('Projekt im Format 26.0123 Musterstadt angeben.');
   if (!trip.purpose.trim()) errors.push('Reisegrund fehlt.');
   if (!trip.destination.trim()) errors.push('Reiseziel fehlt.');
   const interval = manualTripInterval(trip);

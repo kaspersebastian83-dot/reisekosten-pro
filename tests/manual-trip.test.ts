@@ -5,6 +5,10 @@ import { calculateDay, groupTripsByDay } from '../lib/calculations';
 import { manualTripErrors, manualTripInterval, manualTripReviewNotes, projectPlace, projectSuggestions } from '../lib/manual-trip';
 const trip = () => ({ ...demoState().trips[0], date: '2026-10-20', endDate: '2026-10-20', startTime: '08:00', endTime: '17:00', order: '26.0123 Musterstadt', destination: 'Musterstadt', purpose: 'Ortstermin', overnight: false, manualAbsenceMinutes: undefined, dailyMeals: {}, meals: { breakfast: false, lunch: false, dinner: false } });
 describe('Vereinfachte manuelle Reisenerfassung', () => {
+  it('lässt eine Reise ohne Projekt zu, wenn das ausdrücklich angegeben ist (Werkstatt, Labor)', () => {
+    expect(manualTripErrors({ ...trip(), order: '' })).toContain('Projekt im Format 26.0123 Musterstadt angeben.');
+    expect(manualTripErrors({ ...trip(), order: '', noProject: true })).toEqual([]);
+  });
   it('validates projects while retaining legacy references', () => {
     expect(projectPlace('26.0123 Musterstadt')).toBe('Musterstadt');
     expect(projectPlace('26.123 Stadt')).toBe('');

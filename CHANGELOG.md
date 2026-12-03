@@ -1,5 +1,33 @@
 # Release Notes
 
+## 1.21.0 – 3. Dezember 2026
+
+Vimcar-Import: Aus Bastis Jahresimport 2026 (560 Zeilen) blieben 14 blockierende Fehler und 777 Hinweise, obwohl alles
+Nötige in der Datei stand. Der Import leitet es jetzt selbst ab; mit derselben Datei bleiben 0 Fehler, 238 von 250 Reisen
+kommen als „geprüft“ an. Berechnung (`buildStatement`) unverändert.
+- **Projekt:** „26.0123 Ort“ aus „Geschäftspartner/in“ oder „Firma“ landet im Feld „Projekt“ (bisher unter „Kunde“, „Firma“
+  wurde nicht gelesen). Zwei verschiedene Projektangaben in einer Zeile: die aus „Firma“ gilt, die Reise bekommt einen
+  Hinweis (`vimcarProject`, `lib/vimcar.ts`).
+- **Mehrtägige Reisen:** Aufeinanderfolgende Betriebsfahrten mit derselben Angabe über einen Datumswechsel, bei dem das
+  Auto nicht zu Hause oder im Büro stand (Flughafen, P+R, Hotel), werden zu einer Reise mit Rückkehrdatum und bestätigter
+  Übernachtung zusammengefasst. Die einzelnen Fahrten stehen in den Notizen; die Reise bleibt mit dem Hinweis
+  „Übernachtung und Mahlzeiten prüfen“ offen. In der Vorschau erscheinen die übrigen Zeilen als „Teil der mehrtägigen
+  Reise ab Zeile …“.
+- **Zwischenhalt:** Liegt zwischen zwei Betriebsfahrten eines Tages ein Halt zu Hause oder an der ersten Tätigkeitsstätte,
+  trägt der Import die Abwesenheit ohne diese Zeit als „Manuelle Abwesenheit (Min.)“ an der ersten Reise des Tages ein
+  (mit Notiz). Wohnung und erste Tätigkeitsstätte erkennt er an den zwei häufigsten Enden der Arbeitsweg-Fahrten, am
+  häufigsten Nacht-Standort und an den Adressen aus den Einstellungen.
+- **Bestätigt und geprüft:** Die Abwesenheit läuft von der ersten bis zur letzten Betriebsfahrt, auch nach einer
+  Privatfahrt am Morgen – ohne Rückfrage (bisher „Abwesenheitsbeginn bitte bestätigen“, beim Abschluss blockierend).
+  Vimcar-Fahrten ohne Hinweis kommen als „geprüft“ an.
+- **Ohne Projekt:** Neues Kästchen „Gehört zu keinem Projekt (z. B. Werkstatt, Reifenwechsel, Laborfahrt)“ an der
+  Dienstreise; das Projekt ist dann kein Pflichtfeld und der Abschluss meldet keine unklare Projektzuordnung. Der
+  Vimcar-Import setzt es für Fahrten ohne Projektnummer und ohne „…schaden…“ in der Angabe. Freiwilliges Feld
+  `Trip.noProject`; ältere Stände und Sicherungen bleiben gültig.
+- **Speichern & geprüft:** Neuer Knopf beim Bearbeiten einer vorhandenen Reise. Er speichert sie als „geprüft“; es bleiben
+  nur Hinweise, die an den Daten selbst liegen. „Speichern & fertig“ verhält sich wie bisher.
+- Nicht enthalten: Projektnummer oder Frühstück aus einem Beleg der Reise übernehmen; Auslandssätze.
+
 ## 1.20.2 – 30. November 2026
 
 Nachtrag zum Sweep (1.20.1), nur Vorschläge beim Import und in der Belegerkennung – Berechnung unverändert.

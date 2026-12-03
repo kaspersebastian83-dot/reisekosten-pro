@@ -74,7 +74,7 @@ export function checkStatementForClosing(state: AppState, month: string, snapsho
     if (!finiteNumbers(trip) || trip.businessKm < 0 || trip.privateKm < 0 || (trip.manualAbsenceMinutes != null && trip.manualAbsenceMinutes < 0) || validation.includes('Kilometerstand Ende kleiner als Start')) {
       issue(errors, 'trip-values', `${label}: Kilometer oder Abwesenheitskorrektur sind ungültig.`, target);
     }
-    if (!projectNumber(trip.order)) issue(warnings, 'project', `${label}: Projektzuordnung ist unklar.`, target);
+    if (!trip.noProject && !projectNumber(trip.order)) issue(warnings, 'project', `${label}: Projektzuordnung ist unklar.`, target);
     if (['ungeprüft', 'importiert'].includes(trip.status)) issue(warnings, 'unreviewed', `${label}: Eintrag ist noch ungeprüft.`, target);
     if (trips.some(other => other.id !== trip.id && duplicateKey(other) === duplicateKey(trip))) issue(warnings, 'duplicate', `${label}: Mögliche doppelte Reise.`, target);
     for (const warning of new Set([...validation, ...trip.warnings])) {

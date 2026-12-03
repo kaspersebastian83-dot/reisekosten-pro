@@ -296,7 +296,12 @@ export function ImportWizard({
                     Importiert werden nur Betriebsfahrten. Die Tagesabwesenheit
                     läuft von der ersten bis zur letzten Betriebsfahrt;
                     Arbeitsweg und Privatfahrten werden nicht als Reisekosten
-                    angesetzt.
+                    angesetzt. Das Projekt kommt aus „Geschäftspartner/in“ oder
+                    „Firma“ (26.0123 Ort). Steht das Auto über Nacht auswärts,
+                    wird daraus eine mehrtägige Reise; ein Zwischenhalt zu Hause
+                    oder im Büro verkürzt die Abwesenheit. Eindeutige Fahrten
+                    kommen als geprüft an – ansehen musst du nur die Zeilen mit
+                    Prüfhinweis.
                   </p>
                 ) : (
                   <p>

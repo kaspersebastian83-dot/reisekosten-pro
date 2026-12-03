@@ -1,6 +1,7 @@
 import Papa from "papaparse";
 import type { Trip, VehicleProfile } from "./types";
 import { duplicateKey, validateTrip } from "./calculations";
+import { refineVimcar } from "./vimcar";
 
 export const canonicalFields = [
   ["date", "Datum"],
@@ -352,32 +353,7 @@ export function rowsToTrips(
     if (privateKm > 0) return "privat" as const;
     return "unbekannt" as const;
   };
-  const privateBeforeBusinessDays = new Set<string>();
-  if (vimcar) {
-    const byDate = new Map<string, Record<string, unknown>[]>();
-    for (const row of rows) {
-      const date = excelDate(mapping.date ? row[mapping.date] : "");
-      if (date) byDate.set(date, [...(byDate.get(date) || []), row]);
-    }
-    for (const [date, dayRows] of byDate) {
-      const businessRows = dayRows.filter(
-        (row) => rowKind(row) === "dienstlich",
-      );
-      if (!businessRows.length) continue;
-      const firstBusiness = businessRows
-        .map((row) => time(row[mapping.startTime]))
-        .filter(Boolean)
-        .sort()[0];
-      if (
-        dayRows.some(
-          (row) =>
-            rowKind(row) === "privat" &&
-            time(row[mapping.startTime]) < firstBusiness,
-        )
-      )
-        privateBeforeBusinessDays.add(date);
-    }
-  }
+  const candidates: { index: number; preview: { date: string; startTime: string; endTime: string; distance: number }; trip: Trip }[] = [];
   for (const [index, row] of rows.entries()) {
     const get = (f: string) => (mapping[f] ? row[mapping[f]] : "");
     const date = excelDate(get("date"));
@@ -466,22 +442,15 @@ export function rowsToTrips(
               : "dienstlich",
       notes: String(get("notes") || ""),
       overnight: false,
-      absenceConfirmed: vimcar && !privateBeforeBusinessDays.has(date),
+      // Vimcar: Die Abwesenheit läuft von der ersten bis zur letzten Betriebsfahrt – auch nach einer Privatfahrt am Morgen
+      // (der spätere, also kürzere Beginn). Seit 1.21.0 ohne Rückfrage bestätigt.
+      absenceConfirmed: vimcar,
       meals: { breakfast: false, lunch: false, dinner: false },
       status: "importiert",
       sourceHash: "",
       importedAt: new Date().toISOString(),
       warnings: [],
     };
-    trip.sourceHash = duplicateKey(trip);
-    trip.warnings = validateTrip(trip);
-    if (privateBeforeBusinessDays.has(date))
-      trip.warnings = [
-        ...new Set([
-          ...trip.warnings,
-          "Privatfahrt vor der ersten Betriebsfahrt – Abwesenheitsbeginn bitte bestätigen.",
-        ]),
-      ];
     if (
       vimcar &&
       homeAddress &&
@@ -500,19 +469,42 @@ export function rowsToTrips(
       trip.notes = [trip.notes, "Erste Tätigkeitsstätte erkannt"]
         .filter(Boolean)
         .join(" · ");
+    candidates.push({ index, preview, trip });
+  }
+  // Vimcar: Projekt, mehrtägige Reisen und Zwischenhalte aus der Datei ableiten (lib/vimcar.ts).
+  const refined = vimcar
+    ? refineVimcar(rows, candidates.map(({ index, trip }) => ({ index, trip })), {
+        kind: rowKind,
+        date: (row) => excelDate(mapping.date ? row[mapping.date] : ""),
+        minutes: (row, field) => { const [hh, mm, ss] = time(row[mapping[field === "start" ? "startTime" : "endTime"]]).split(":").map(Number); return hh * 60 + mm + (ss || 0) / 60; },
+        sameLocation,
+        known: [homeAddress, firstWorkplace],
+        line: (index) => index + 2,
+      })
+    : undefined;
+  const previews = new Map(candidates.map((item) => [item.index, item.preview]));
+  for (const [index, into] of refined?.merged || [])
+    review.push({ index, ...previews.get(index)!, status: "excluded", reason: `Teil der mehrtägigen Reise ab Zeile ${into + 2} – dort zusammengefasst.`, date: previews.get(index)!.date, classification: "mehrtägige Reise" });
+  for (const { index, trip } of refined?.items || candidates) {
+    const preview = previews.get(index)!;
+    trip.sourceHash = duplicateKey(trip);
+    trip.warnings = [...validateTrip(trip), ...(refined?.notes.get(trip.id) || [])];
+    // Vimcar: Eine Fahrt ohne offenen Hinweis ist eindeutig – sie kommt als „geprüft“ an, nicht als weitere Prüfaufgabe.
+    if (vimcar && !trip.warnings.length) trip.status = "geprüft";
     if (
       existingKeys.has(trip.sourceHash) ||
       trips.some((t) => t.sourceHash === trip.sourceHash)
     ) {
-      review.push({ index, ...preview, status: "duplicate", reason: existingKeys.has(trip.sourceHash) ? "Diese Fahrt ist bereits gespeichert." : "Diese Fahrt steht bereits weiter oben in dieser Datei.", trip, date, classification: trip.tripType });
+      review.push({ index, ...preview, status: "duplicate", reason: existingKeys.has(trip.sourceHash) ? "Diese Fahrt ist bereits gespeichert." : "Diese Fahrt steht bereits weiter oben in dieser Datei.", trip, date: trip.date, classification: trip.tripType });
       duplicates++;
       continue;
     }
     // Nur Hinweis in der Vorschau, nicht in trip.warnings: nach dem Eintragen der km soll nichts davon in Monat/Abrechnung bleiben.
     const hinweise = [...trip.warnings, ...(!mapping.businessKm && !trip.businessKm ? [KEINE_STRECKE] : [])];
-    review.push({ index, ...preview, status: "ready", reason: hinweise.join(" · ") || "Bereit zur Übernahme", trip, date, classification: trip.tripType });
+    review.push({ index, ...preview, status: "ready", reason: hinweise.join(" · ") || (trip.endDate && trip.endDate > trip.date ? "Mehrtägige Reise – bereit zur Übernahme" : "Bereit zur Übernahme"), trip, date: trip.date, classification: trip.tripType });
     trips.push(trip);
   }
+  review.sort((a, b) => a.index - b.index);
   return {
     trips,
     review,
