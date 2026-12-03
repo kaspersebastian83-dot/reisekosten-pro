@@ -8,6 +8,7 @@ import {
   suggestMapping,
 } from "../lib/importer";
 import { normalizeState } from "../lib/storage";
+import { closingPreview } from "../lib/statement-closing";
 
 const headers = [
   "Fahrzeug",
@@ -149,7 +150,7 @@ describe("Vimcar-Importprofil", () => {
     expect(day.totalKm).toBe(200);
   });
 
-  it("markiert eine Privatfahrt vor der ersten Betriebsfahrt", () => {
+  it("rechnet nach einer Privatfahrt am Morgen ab der ersten Betriebsfahrt, ohne Rückfrage", () => {
     const mapping = suggestMapping(headers);
     const result = rowsToTrips(
       [
@@ -168,8 +169,87 @@ describe("Vimcar-Importprofil", () => {
       defaultSettings.defaultVehicleId,
     );
 
-    expect(result.trips[0].absenceConfirmed).toBe(false);
-    expect(result.trips[0].warnings.join(" ")).toContain("Privatfahrt vor");
+    expect(result.trips[0].absenceConfirmed).toBe(true);
+    expect(result.trips[0].warnings).toEqual([]);
+    expect(result.trips[0].status).toBe("geprüft");
+    expect(result.trips[0].startTime).toBe("08:25:29");
+  });
+
+  const run = (rows: ReturnType<typeof row>[]) => rowsToTrips(rows, suggestMapping([...headers, "Firma", "Start Koordinate", "End Koordinate"]), [], defaultSettings.vehicles, defaultSettings.defaultVehicleId);
+  const HOME = "Wohnweg 1, 50667 Köln", OFFICE = "Bürostraße 59, 53111 Bonn", SITE = "Werkstraße 7, 60311 Frankfurt";
+  const commute = (date: string, from: string, to: string, start: string, end: string) => row({ Abfahrt_datum: date, Ankunft_datum: date, Abfahrt_uhrzeit: start, Ankunft_uhrzeit: end,
+    Betrieb_km: "0,0", Arbeitsweg_km: "30,0", Strecke_km: "30,0", "Start Adresse": from, "End Adresse": to, "Geschäftspartner/in": "", "Anlass der Fahrt": "" });
+  const leg = (date: string, from: string, to: string, start: string, end: string, partner: string, more: Partial<Record<string, string>> = {}) => row({ Abfahrt_datum: date, Ankunft_datum: date,
+    Abfahrt_uhrzeit: start, Ankunft_uhrzeit: end, Betrieb_km: "50,0", Strecke_km: "50,0", "Km-Stand": "", Ankunft_kmstand: "", "Start Adresse": from, "End Adresse": to, "Geschäftspartner/in": partner, ...more });
+
+  it("übernimmt das Projekt aus Geschäftspartner/in oder Firma und lässt Werkstattfahrten ohne Projekt zu", () => {
+    const result = run([
+      leg("02.03.2026", HOME, SITE, "08:00:00", "09:00:00", "26.0123 Frankfurt"),
+      leg("03.03.2026", HOME, SITE, "08:00:00", "09:00:00", "", { Firma: "26.0456 Mainz" }),
+      leg("04.03.2026", HOME, SITE, "08:00:00", "09:00:00", "25.0662 Duisburg", { Firma: "Stahlwerk" }),
+      leg("05.03.2026", HOME, SITE, "08:00:00", "09:00:00", "Autohaus Muster", { "Anlass der Fahrt": "Inspektion" }),
+      leg("06.03.2026", HOME, SITE, "08:00:00", "09:00:00", "Neuer Brandschaden Mainz"),
+      leg("09.03.2026", HOME, SITE, "08:00:00", "09:00:00", "26.0401 Kerpen", { Firma: "26.0337 Wuppertal" }),
+    ]);
+    expect(result.trips.map((t) => [t.order, t.customer, !!t.noProject, t.status])).toEqual([
+      ["26.0123 Frankfurt", "", false, "geprüft"],
+      ["26.0456 Mainz", "", false, "geprüft"],
+      ["25.0662 Duisburg", "Stahlwerk", false, "geprüft"],
+      ["", "Autohaus Muster", true, "geprüft"],
+      ["", "Neuer Brandschaden Mainz", false, "geprüft"],
+      ["26.0337 Wuppertal", "26.0401 Kerpen", false, "importiert"],
+    ]);
+    expect(result.trips[5].warnings.join(" ")).toContain("Zwei Projektangaben");
+    const state = normalizeState({ settings: defaultSettings, trips: result.trips });
+    const warnings = closingPreview(state, "2026-03").warnings.map((w) => w.message);
+    // Werkstatt: kein Hinweis. Schaden ohne Nummer: Hinweis bleibt.
+    expect(warnings.filter((w) => w.includes("Projektzuordnung ist unklar"))).toHaveLength(1);
+    expect(warnings.some((w) => w.includes("ungeprüft") && w.includes("2026-03-05"))).toBe(false);
+  });
+
+  it("fasst Fahrten zu einer mehrtägigen Reise zusammen, wenn das Auto über Nacht auswärts steht", () => {
+    const result = run([
+      commute("09.03.2026", HOME, OFFICE, "07:00:00", "07:40:00"),
+      commute("09.03.2026", OFFICE, HOME, "17:00:00", "17:40:00"),
+      leg("10.03.2026", HOME, "Flughafenring 1, 44319 Dortmund", "05:00:00", "06:30:00", "26.0349 Bukarest"),
+      leg("12.03.2026", "Flughafenring 1, 44319 Dortmund", HOME, "15:00:00", "16:30:00", "26.0349 Bukarest", { "Anlass der Fahrt": "Rückfahrt" }),
+      // Gleiche Angabe an zwei Tagen, aber abends zu Hause: zwei einzelne Fahrten.
+      leg("16.03.2026", SITE, HOME, "15:00:00", "16:00:00", "Labor Muster"),
+      leg("17.03.2026", HOME, SITE, "08:00:00", "09:00:00", "Labor Muster"),
+    ]);
+    expect(result.trips).toHaveLength(3);
+    const trip = result.trips[0];
+    expect([trip.date, trip.endDate, trip.startTime, trip.endTime, trip.overnight, trip.businessKm, trip.destination, trip.order]).toEqual(
+      ["2026-03-10", "2026-03-12", "05:00:00", "16:30:00", true, 100, "Bukarest", "26.0349 Bukarest"]);
+    expect(trip.status).toBe("importiert");
+    expect(trip.warnings.join(" ")).toContain("Mehrtägige Reise aus Vimcar");
+    expect(trip.notes).toContain("Zeilen 4–5");
+    expect(result.review.find((r) => r.index === 3)).toMatchObject({ status: "excluded", classification: "mehrtägige Reise" });
+    const days = groupTripsByDay(result.trips);
+    expect(["2026-03-10", "2026-03-11", "2026-03-12"].map((d) => calculateDay(d, days.get(d)!, defaultSettings).allowanceBefore)).toEqual([14, 28, 14]);
+    // Zweiter Import derselben Datei: nichts doppelt.
+    const again = rowsToTrips([leg("10.03.2026", HOME, "Flughafenring 1, 44319 Dortmund", "05:00:00", "06:30:00", "26.0349 Bukarest"),
+      leg("12.03.2026", "Flughafenring 1, 44319 Dortmund", HOME, "15:00:00", "16:30:00", "26.0349 Bukarest", { "Anlass der Fahrt": "Rückfahrt" })],
+      suggestMapping(headers), result.trips, defaultSettings.vehicles, defaultSettings.defaultVehicleId);
+    expect(again.trips).toHaveLength(0);
+    expect(again.duplicates).toBe(1);
+  });
+
+  it("zieht einen Zwischenhalt im Büro von der Abwesenheit ab", () => {
+    const result = run([
+      commute("07.04.2026", HOME, OFFICE, "07:00:00", "07:40:00"),
+      leg("07.04.2026", OFFICE, SITE, "10:30:00", "11:00:00", "26.0123 Frankfurt"),
+      leg("07.04.2026", SITE, OFFICE, "13:00:00", "13:30:00", "26.0123 Frankfurt", { "Anlass der Fahrt": "Rückfahrt" }),
+      leg("07.04.2026", OFFICE, SITE, "15:30:00", "16:00:00", "26.0124 Frankfurt"),
+      leg("07.04.2026", SITE, HOME, "18:30:00", "19:00:00", "26.0124 Frankfurt", { "Anlass der Fahrt": "Rückfahrt" }),
+    ]);
+    expect(result.trips).toHaveLength(4);
+    // 10:30–19:00 = 8:30 Std., ohne 13:30–15:30 im Büro 6:30 Std. → keine Pauschale.
+    expect(result.trips[0].manualAbsenceMinutes).toBe(390);
+    expect(result.trips[0].notes).toContain("13:30–15:30");
+    expect(result.trips.every((t) => t.status === "geprüft")).toBe(true);
+    const day = calculateDay("2026-04-07", result.trips, defaultSettings);
+    expect([day.absenceMinutes, day.allowanceBefore]).toEqual([390, 0]);
   });
 
   it("erkennt nahe GPS-Hausnummern als dieselbe Adresse", () => {

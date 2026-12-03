@@ -1,6 +1,6 @@
 // Aus app/page.tsx herausgelöst (1.18.3, unverändert verschoben); Übersicht im README unter „Aufbau der Oberfläche“.
 import { useEffect, useRef, useState } from "react";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { Check, Plus, Save, Trash2 } from "lucide-react";
 import type { AppState, ReviewStatus, Trip } from "../lib/types";
 import { calculateDay, groupTripsByDay, duplicateKey, round2, validateTrip } from "../lib/calculations";
 import { manualTripErrors, manualTripInterval, manualTripReviewNotes, projectPlace, projectSuggestions } from "../lib/manual-trip";
@@ -29,13 +29,16 @@ export function Trips({
   // Stapelerfassung: Anzahl der in dieser Runde gespeicherten Reisen; endet, wenn das Fenster schließt.
   const [batch, setBatch] = useState(0);
   useEffect(() => { if (!editing) setBatch(0); }, [editing]);
-  const save = (next = false) => {
+  // reviewed: „Speichern & geprüft“ – die Reise ist angesehen; es bleiben nur Hinweise, die an den Daten selbst liegen
+  // (z. B. fehlendes Reiseziel), nicht die allgemeinen Prüfnotizen und keine Hinweise aus dem Import.
+  const save = (next = false, reviewed = false) => {
     if (!editing || manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length) return;
     const t = {
       ...editing,
+      order: editing.noProject ? "" : editing.order,
       sourceHash: duplicateKey(editing),
-      warnings: [...validateTrip(editing), ...manualTripReviewNotes(editing)],
-      status: "ungeprüft" as ReviewStatus,
+      warnings: reviewed ? validateTrip(editing) : [...validateTrip(editing), ...manualTripReviewNotes(editing)],
+      status: (reviewed ? "geprüft" : "ungeprüft") as ReviewStatus,
     };
     update((s) => {
       const i = s.trips.findIndex((x) => x.id === t.id);
@@ -47,7 +50,7 @@ export function Trips({
           field: "Gesamtdatensatz",
           oldValue: s.trips[i],
           newValue: t,
-          reason: "Manuelle Bearbeitung",
+          reason: reviewed ? "Manuelle Bearbeitung, als geprüft gespeichert" : "Manuelle Bearbeitung",
           user: s.settings.profileName || "Lokales Profil",
           changedAt: new Date().toISOString(),
         });
@@ -63,6 +66,7 @@ export function Trips({
       return;
     }
     setEditing(null);
+    if (reviewed) { notify("Reise als geprüft gespeichert."); onSaved?.(); return; }
     notify("Reise gespeichert. Eine Hotelrechnung bei Bedarf über „Hotelrechnung erfassen“ ergänzen; es wird keine Übernachtungspauschale hinzugefügt.");
     onSaved?.();
   };
@@ -107,6 +111,10 @@ export function Trips({
               <Plus size={17} />
               Speichern & nächste
             </button>
+            {state.trips.some((t) => t.id === editing.id) && <button className="ghost save-reviewed" onClick={() => save(false, true)} disabled={!!manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length} title="Speichert die Reise als geprüft – der Hinweis „ungeprüft“ entfällt.">
+              <Check size={17} />
+              Speichern & geprüft
+            </button>}
             <button className="primary" onClick={() => save()} disabled={!!manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length}>
               <Save size={17} />
               Speichern & fertig
@@ -143,11 +151,13 @@ function TripForm({ trip, setTrip, settings, trips }: {
     <div className="manual-trip trip-layout">
     <div className="form-grid trip-fields">
       <p className="wide trip-intro">Pflichtangaben mit *. Erfasst wird die berufliche Abwesenheit von Wohnung und erster Tätigkeitsstätte.</p>
-      <label className="wide">Projekt *
+      {!trip.noProject && <label className="wide">Projekt *
         <input aria-label="Projekt *" required list="trip-projects" placeholder="26.0123 Musterstadt" title="Nummer und Ort, frei eingeben oder bisheriges Projekt auswählen" value={trip.order} onChange={e => changeProject(e.target.value)} />
         <datalist id="trip-projects">{projectSuggestions(trips).map(p => <option key={p} value={p} />)}</datalist>
         {existing && !projectPlace(trip.order) && <small>Vorhandene Projektangabe kann unverändert bleiben.</small>}
-      </label>
+      </label>}
+      <label className="wide check trip-no-project"><input type="checkbox" checked={!!trip.noProject} onChange={e => setTrip({ ...trip, noProject: e.target.checked || undefined })} />
+        Gehört zu keinem Projekt (z. B. Werkstatt, Reifenwechsel, Laborfahrt)</label>
       <label>Reisegrund *<input required value={trip.purpose} onChange={e => set("purpose", e.target.value)} /></label>
       <label>Reiseziel *<input aria-label="Reiseziel *" required title="Projektort vorgeschlagen, frei überschreibbar. Vorschau nur für Inland." value={trip.destination} onChange={e => set("destination", e.target.value)} /></label>
       <div className="wide trip-times">
@@ -273,7 +283,7 @@ function TripForm({ trip, setTrip, settings, trips }: {
     </div>
     <aside className="trip-side">
       {errors.length > 0 && (untouched
-        ? <p className="trip-required">Bitte Projekt, Reisegrund, Reiseziel sowie Abfahrt und Rückkehr angeben.</p>
+        ? <p className="trip-required">Bitte Projekt (oder „Gehört zu keinem Projekt“), Reisegrund, Reiseziel sowie Abfahrt und Rückkehr angeben.</p>
         : <div className="trip-errors" role="alert">{errors.map(e => <p key={e}>{e}</p>)}</div>)}
       {interval && <div className="trip-summary"><b>Abwesenheitsdauer: {duration(interval.minutes)}</b><p>Keine Arbeitszeit. {interval.nights} Datumswechsel · {interval.nights + 1} Kalendertag(e).</p></div>}
       <label className="check confirm">

@@ -1,6 +1,6 @@
 # SpesenKit – Anleitung
 
-Stand: Version 1.20.2. SpesenKit gehört zur Büro-App-Suite **Spektron** und wird am
+Stand: Version 1.21.0. SpesenKit gehört zur Büro-App-Suite **Spektron** und wird am
 Büro-Terminal (RDP, eigenes Windows-Profil) in **Edge oder Chrome** genutzt.
 
 **App öffnen:** https://kaspersebastian83-dot.github.io/reisekosten-pro/ – oder in der
@@ -174,7 +174,12 @@ enthält alle vorhandenen Originaldateien mit einem passenden Belegverzeichnis.
 Vimcar: den Monat als **CSV** exportieren (der Vimcar-PDF-Bericht enthält keine
 Uhrzeiten). Beim erkannten Vimcar-Profil zählt nur `Betrieb_km`; Arbeitsweg und
 Privatfahrten werden nicht angesetzt. Die Abwesenheit eines Tages reicht von der
-ersten bis zur letzten Betriebsfahrt. Die Importprüfung zeigt jede Zeile mit
+ersten bis zur letzten Betriebsfahrt. Das Projekt kommt aus „Geschäftspartner/in“
+oder „Firma“ (26.0123 Ort); Fahrten ohne Projektnummer (Werkstatt, Labor) gelten
+als „Gehört zu keinem Projekt“. Steht das Auto über Nacht auswärts, wird daraus
+eine mehrtägige Reise – dort Übernachtung und Mahlzeiten ansehen und mit
+„Speichern & geprüft“ bestätigen. Ein Zwischenhalt zu Hause oder im Büro verkürzt
+die Abwesenheit. Eindeutige Fahrten kommen als „geprüft“ an. Die Importprüfung zeigt jede Zeile mit
 Status; übernommen wird erst nach Bestätigung. Danach führt „Zur
 Monatsübersicht“ zurück in den Monat.
 

@@ -60,6 +60,8 @@ export interface Trip {
   purpose: string;
   customer: string;
   order: string;
+  /** Bewusst keinem Projekt zugeordnet (z. B. Werkstatt, Reifenwechsel, Laborfahrt): kein Hinweis auf fehlende Projektzuordnung. */
+  noProject?: boolean;
   costCenter: string;
   plate: string;
   vehicle: string;

@@ -216,7 +216,7 @@ export interface UebernahmeBericht {
 export interface Uebernahme { state: AppState; bericht: UebernahmeBericht; geaendert: boolean }
 
 const BEZEICHNUNG: Record<string, string> = { date: "Datum", endDate: "Rückkehr Datum", startTime: "Abfahrt", endTime: "Rückkehr", startPlace: "Abfahrtsort", destination: "Reiseziel",
-  purpose: "Reisegrund", order: "Projekt", businessKm: "Dienstliche Kilometer", privateKm: "Private Kilometer", vehicleId: "Fahrzeug", meals: "Mahlzeiten", dailyMeals: "Mahlzeiten je Tag",
+  purpose: "Reisegrund", order: "Projekt", noProject: "Ohne Projekt", businessKm: "Dienstliche Kilometer", privateKm: "Private Kilometer", vehicleId: "Fahrzeug", meals: "Mahlzeiten", dailyMeals: "Mahlzeiten je Tag",
   overnight: "Übernachtung", manualAbsenceMinutes: "Manuelle Abwesenheit", absenceConfirmed: "Abwesenheit bestätigt", notes: "Notiz", category: "Kategorie", description: "Beschreibung",
   gross: "Brutto", net: "Netto", vat: "Steuer", vatRate: "Steuersatz", currency: "Währung", exchangeRate: "Kurs", paymentType: "Zahlungsart", merchant: "Händler", invoiceNumber: "Rechnungsnummer",
   tripId: "Reise-Zuordnung", receipt: "Beleg", projectNumber: "Projekt", businessShare: "Dienstlicher Anteil", reimbursementStatus: "Erstattung", tripType: "Reiseart" };

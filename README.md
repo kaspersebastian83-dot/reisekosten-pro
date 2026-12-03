@@ -3,7 +3,7 @@
 Dienstreisen · Spesen · Abrechnungen
 
 **App öffnen:** https://kaspersebastian83-dot.github.io/reisekosten-pro/ · Version
-1.20.2 (Release-Version aus [package.json](package.json), Änderungen in
+1.21.0 (Release-Version aus [package.json](package.json), Änderungen in
 [CHANGELOG.md](CHANGELOG.md)) · **Bedienung:** [STARTANLEITUNG.md](STARTANLEITUNG.md)
 
 Teil der Büro-App-Suite **Spektron** (Projektzentrale, LabelKit, FotoKit,
@@ -20,8 +20,11 @@ Vimcar- und andere Fahrtenbuch-Exporte direkt im Browser. Sie berechnet
 Verpflegungspauschalen, verwaltet Fahrzeuge,
 Kosten und Belege und erzeugt PDF-, Excel-, CSV- und ZIP-Exporte sowie eine Buchungsliste (CSV).
 
-## Aktueller Stand in Kürze (1.20.2)
+## Aktueller Stand in Kürze (1.21.0)
 
+- **1.21.0 – Vimcar-Import ohne Nacharbeit:** Projekt aus „Geschäftspartner/in“ oder „Firma“, mehrtägige Reisen, wenn das Auto
+  über Nacht auswärts steht, Zwischenhalt im Büro/zu Hause als kürzere Abwesenheit, eindeutige Fahrten kommen als „geprüft“ an.
+  Dienstreise „Gehört zu keinem Projekt“ (Werkstatt, Labor) und Knopf „Speichern & geprüft“.
 - **1.20.2 – Import und Belegfoto:** Kilometerstände werden nicht mehr als Strecke, Startort oder Rückkehrzeit
   vorgeschlagen, Hinweis in der Vorschau bei fehlender Spalte für dienstliche Kilometer; keine Projektnummer mehr aus Daten wie „15/07.2026“.
 - **1.20.1 – Durchgeklickt (Sweep 30.11.2026):** kleine Anzeige- und Wortkorrekturen, Spaltenvorschlag beim Import, Projektnummer
