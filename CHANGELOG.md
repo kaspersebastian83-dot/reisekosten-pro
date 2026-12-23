@@ -1,5 +1,17 @@
 # Release Notes
 
+## 1.21.1 – 23. Dezember 2026
+
+Drei Korrekturen am Vimcar-Import aus 1.21.0 (Codex-Hinweise zu PR #66). Berechnung (`buildStatement`) unverändert.
+- **Rückkehr nach Mitternacht:** Kam die letzte Fahrt einer mehrtägigen Reise erst am Folgetag an, stand als Rückkehrdatum ihr
+  Abfahrtstag; ein Reisetag fehlte. Jetzt gilt der Ankunftstag (`refineVimcar`, `lib/vimcar.ts`).
+- **Doppelte Zeilen:** Stand eine Fahrt einer mehrtägigen Reise zweimal in der Datei, zählten ihre Kilometer und ihre Fahrzeit
+  doppelt. Doppelte Zeilen werden jetzt vor dem Zusammenfassen aussortiert und in der Vorschau als „Duplikat“ gezeigt.
+- **Zwischenhalt:** Die Abwesenheit ohne Zwischenhalt wird auf angefangene Minuten aufgerundet wie überall sonst. 8:00:01
+  Std. gilt damit als mehr als 8 Stunden (bisher 8:00, keine Pauschale).
+- Schon importierte Reisen ändern sich nicht. Ein erneuter Import erkennt sie als bereits gespeichert; betroffene Reisen
+  (Rückkehr nach Mitternacht, doppelte Kilometer) bitte von Hand berichtigen.
+
 ## 1.21.0 – 3. Dezember 2026
 
 Vimcar-Import: Aus Bastis Jahresimport 2026 (560 Zeilen) blieben 14 blockierende Fehler und 777 Hinweise, obwohl alles

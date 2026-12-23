@@ -252,6 +252,54 @@ describe("Vimcar-Importprofil", () => {
     expect([day.absenceMinutes, day.allowanceBefore]).toEqual([390, 0]);
   });
 
+  // Codex-Hinweise zu PR #66
+  const HOTEL = "Hotelweg 3, 80331 München";
+  const outbound = () => leg("10.03.2026", HOME, HOTEL, "08:00:00", "12:00:00", "26.0999 Musterstadt");
+  const allowances = (result: ReturnType<typeof run>) => [...groupTripsByDay(result.trips)].map(([day, trips]) => [day, calculateDay(day, trips, defaultSettings).allowanceBefore]).sort();
+
+  it("endet bei Rückkehr nach Mitternacht am Ankunftstag", () => {
+    const result = run([
+      commute("09.03.2026", OFFICE, HOME, "17:00:00", "17:40:00"),
+      outbound(),
+      leg("12.03.2026", HOTEL, HOME, "22:00:00", "01:00:00", "26.0999 Musterstadt", { Ankunft_datum: "13.03.2026", "Anlass der Fahrt": "Rückfahrt" }),
+      // Am Rückkehrtag noch zwei Fahrten mit Halt zu Hause: Der Tag gehört zur Reise, keine kürzere Abwesenheit.
+      leg("13.03.2026", HOME, SITE, "09:00:00", "10:00:00", "26.0998 Musterdorf"),
+      leg("13.03.2026", SITE, HOME, "11:00:00", "12:00:00", "26.0998 Musterdorf", { "Anlass der Fahrt": "Rückfahrt" }),
+      leg("13.03.2026", HOME, SITE, "14:00:00", "15:00:00", "26.0997 Musterheim"),
+    ]);
+    expect([result.trips[0].date, result.trips[0].endDate, result.trips[0].endTime]).toEqual(["2026-03-10", "2026-03-13", "01:00:00"]);
+    expect(result.trips.every((t) => t.manualAbsenceMinutes === undefined)).toBe(true);
+    expect(allowances(result)).toEqual([["2026-03-10", 14], ["2026-03-11", 28], ["2026-03-12", 28], ["2026-03-13", 14]]);
+  });
+
+  it("zählt doppelte Zeilen in einer mehrtägigen Reise nur einmal und meldet sie", () => {
+    const back = () => leg("12.03.2026", HOTEL, HOME, "18:00:00", "22:00:00", "26.0999 Musterstadt", { "Anlass der Fahrt": "Rückfahrt" });
+    const evening = commute("09.03.2026", OFFICE, HOME, "17:00:00", "17:40:00");
+    // Doppelte Zeilen direkt hintereinander und als zweiter Block am Ende der Datei
+    for (const rows of [[evening, outbound(), outbound(), back(), back()], [evening, outbound(), back(), outbound(), back()]]) {
+      const result = run(rows);
+      expect(result.trips).toHaveLength(1);
+      expect([result.trips[0].businessKm, result.trips[0].totalKm, result.trips[0].driveMinutes, result.trips[0].endDate]).toEqual([100, 100, 384, "2026-03-12"]);
+      expect(result.trips[0].notes).toContain("aus 2 Vimcar-Fahrten");
+      expect(result.duplicates).toBe(2);
+      expect(result.review.map((r) => r.status).sort()).toEqual(["duplicate", "duplicate", "excluded", "excluded", "ready"]);
+    }
+  });
+
+  it("rundet die Abwesenheit ohne Zwischenhalt auf angefangene Minuten auf", () => {
+    const day = (end: string) => {
+      const result = run([
+        commute("06.04.2026", HOME, OFFICE, "07:00:00", "07:40:00"),
+        leg("07.04.2026", OFFICE, SITE, "08:00:00", "09:00:00", "26.0123 Frankfurt"),
+        leg("07.04.2026", SITE, OFFICE, "10:00:00", "11:00:00", "26.0123 Frankfurt", { "Anlass der Fahrt": "Rückfahrt" }),
+        leg("07.04.2026", OFFICE, SITE, "12:00:00", end, "26.0124 Frankfurt"),
+      ]);
+      return [result.trips[0].manualAbsenceMinutes, calculateDay("2026-04-07", result.trips, defaultSettings).allowanceBefore];
+    };
+    expect(day("17:00:00")).toEqual([480, 0]);   // genau 8 Stunden: keine Pauschale
+    expect(day("17:00:01")).toEqual([481, 14]);  // mehr als 8 Stunden
+  });
+
   it("erkennt nahe GPS-Hausnummern als dieselbe Adresse", () => {
     expect(
       sameLocation(

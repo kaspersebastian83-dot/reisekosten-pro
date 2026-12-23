@@ -21,6 +21,8 @@ export interface VimcarHelpers {
   sameLocation: (a: string, b: string) => boolean;
   /** Wohnung und erste Tätigkeitsstätte aus den Einstellungen, falls hinterlegt. */
   known?: string[];
+  /** Doppelte Zeilen (Zeilenindex): zählen nicht mit, weder für die Kilometer einer mehrtägigen Reise noch als Fahrt des Tages. */
+  repeated?: Set<number>;
   /** Quellzeile für Hinweise (Zeilennummer in der Datei). */
   line: (index: number) => number;
 }
@@ -37,6 +39,8 @@ const PROJECT = /^\d{2}\.\d{4}(?:\s|$)/;
 const text = (v: unknown) => String(v ?? "").trim();
 const hhmm = (min: number) => `${Math.floor(min / 60)}:${String(Math.round(min) % 60).padStart(2, "0")}`;
 const clock = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(Math.floor(min) % 60).padStart(2, "0")}`;
+/** Angefangene Minuten aufrunden wie `minutesBetween`: 8:00:01 bleibt „mehr als 8 Stunden“. Erst auf ganze Sekunden, damit Rechenreste keine Minute ergeben. */
+const fullMinutes = (min: number) => Math.ceil(Math.round(min * 60) / 60);
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const dateDe = (iso: string) => iso.split("-").reverse().join(".");
 
@@ -96,7 +100,7 @@ export function refineVimcar(rows: Record<string, unknown>[], input: VimcarItem[
   const isBase = (p: Place) => bases.some((b) => same(b, p));
 
   // Zeilen in zeitlicher Reihenfolge (Vimcar exportiert so; trotzdem nicht darauf verlassen).
-  const order = rows.map((_, index) => index).filter((i) => h.date(rows[i]) && Number.isFinite(h.minutes(rows[i], "start")))
+  const order = rows.map((_, index) => index).filter((i) => !h.repeated?.has(i) && h.date(rows[i]) && Number.isFinite(h.minutes(rows[i], "start")))
     .sort((a, b) => h.date(rows[a]).localeCompare(h.date(rows[b])) || h.minutes(rows[a], "start") - h.minutes(rows[b], "start") || a - b);
   const business = (i: number) => tripAt.has(i) && h.kind(rows[i]) === "dienstlich";
 
@@ -115,12 +119,14 @@ export function refineVimcar(rows: Record<string, unknown>[], input: VimcarItem[
     const firstDate = h.date(rows[run[0]]), lastDate = h.date(rows[run.at(-1)!]);
     if (firstDate !== lastDate) {
       const first = tripAt.get(run[0])!, last = tripAt.get(run.at(-1)!)!;
+      // Rückkehr nach Mitternacht: Die Reise endet am Ankunftstag der letzten Fahrt, nicht an deren Abfahrtstag.
+      const returnDate = last.endDate && last.endDate > lastDate ? last.endDate : lastDate;
       const lastOfFirstDay = run.filter((i) => h.date(rows[i]) === firstDate).at(-1)!;
       const partner = text(rows[run[0]]["Geschäftspartner/in"]);
       const target = partner.match(/^\d{2}\.\d{4}\s+(.+)$/)?.[1] || partner.match(/^Neuer (?:Brand)?schaden\s+(.+)$/i)?.[1] || tripAt.get(lastOfFirstDay)!.destination;
       const legs = run.map((i) => tripAt.get(i)!);
       const trip: Trip = { ...first,
-        endDate: last.date, endTime: last.endTime, destination: target, kmEnd: last.kmEnd,
+        endDate: returnDate, endTime: last.endTime, destination: target, kmEnd: last.kmEnd,
         businessKm: round3(legs.reduce((sum, t) => sum + t.businessKm, 0)),
         totalKm: round3(legs.reduce((sum, t) => sum + (t.totalKm || 0), 0)) || undefined,
         driveMinutes: legs.reduce((sum, t) => sum + (t.driveMinutes || 0), 0) || undefined,
@@ -131,7 +137,7 @@ export function refineVimcar(rows: Record<string, unknown>[], input: VimcarItem[
       note(trip, MEHRTAEGIG);
       for (const i of run.slice(1)) { merged.set(i, run[0]); tripAt.delete(i); }
       tripAt.set(run[0], trip);
-      for (let d = new Date(`${firstDate}T12:00:00Z`); d.toISOString().slice(0, 10) <= lastDate; d = new Date(d.getTime() + 86_400_000)) multiDays.add(d.toISOString().slice(0, 10));
+      for (let d = new Date(`${firstDate}T12:00:00Z`); d.toISOString().slice(0, 10) <= returnDate; d = new Date(d.getTime() + 86_400_000)) multiDays.add(d.toISOString().slice(0, 10));
     }
     a = b;
   }
@@ -156,9 +162,9 @@ export function refineVimcar(rows: Record<string, unknown>[], input: VimcarItem[
     }
     if (!pause || !(total > 0)) continue;
     const trip = tripAt.get(first)!;
-    const shorter = Math.max(0, Math.round(total - pause));
+    const shorter = Math.max(0, fullMinutes(total - pause));
     trip.manualAbsenceMinutes = shorter;
-    trip.notes = [trip.notes, `Abwesenheit ohne Zwischenhalt an Wohnung/erster Tätigkeitsstätte (${halts.join(", ")}): ${hhmm(shorter)} Std. statt ${hhmm(total)} Std.`].filter(Boolean).join(" · ");
+    trip.notes = [trip.notes, `Abwesenheit ohne Zwischenhalt an Wohnung/erster Tätigkeitsstätte (${halts.join(", ")}): ${hhmm(shorter)} Std. statt ${hhmm(fullMinutes(total))} Std.`].filter(Boolean).join(" · ");
   }
 
   return { items: [...tripAt.entries()].sort((a, b) => a[0] - b[0]).map(([index, trip]) => ({ index, trip })), merged, notes };
