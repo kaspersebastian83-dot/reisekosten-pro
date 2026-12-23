@@ -324,6 +324,8 @@ const num = (v: unknown) => {
   return Number.isFinite(number) ? number : 0;
 };
 
+const REPEATED_ROW = "Diese Fahrt steht bereits weiter oben in dieser Datei.";
+
 export function rowsToTrips(
   rows: Record<string, unknown>[],
   mapping: Record<string, string>,
@@ -472,19 +474,34 @@ export function rowsToTrips(
     candidates.push({ index, preview, trip });
   }
   // Vimcar: Projekt, mehrtägige Reisen und Zwischenhalte aus der Datei ableiten (lib/vimcar.ts).
+  // Doppelte Zeilen vorher aussortieren: In einer zusammengefassten Reise wären sie nicht mehr zu erkennen und zählten doppelt.
+  const repeated = new Set<number>();
+  if (vimcar) {
+    const seen = new Set<string>();
+    for (const { index, trip } of candidates) {
+      const key = duplicateKey(trip);
+      if (seen.has(key)) repeated.add(index);
+      seen.add(key);
+    }
+  }
   const refined = vimcar
-    ? refineVimcar(rows, candidates.map(({ index, trip }) => ({ index, trip })), {
+    ? refineVimcar(rows, candidates.filter(({ index }) => !repeated.has(index)).map(({ index, trip }) => ({ index, trip })), {
         kind: rowKind,
         date: (row) => excelDate(mapping.date ? row[mapping.date] : ""),
         minutes: (row, field) => { const [hh, mm, ss] = time(row[mapping[field === "start" ? "startTime" : "endTime"]]).split(":").map(Number); return hh * 60 + mm + (ss || 0) / 60; },
         sameLocation,
         known: [homeAddress, firstWorkplace],
+        repeated,
         line: (index) => index + 2,
       })
     : undefined;
   const previews = new Map(candidates.map((item) => [item.index, item.preview]));
   for (const [index, into] of refined?.merged || [])
     review.push({ index, ...previews.get(index)!, status: "excluded", reason: `Teil der mehrtägigen Reise ab Zeile ${into + 2} – dort zusammengefasst.`, date: previews.get(index)!.date, classification: "mehrtägige Reise" });
+  for (const { index, preview, trip } of candidates.filter((item) => repeated.has(item.index))) {
+    review.push({ index, ...preview, status: "duplicate", reason: REPEATED_ROW, trip, date: trip.date, classification: trip.tripType });
+    duplicates++;
+  }
   for (const { index, trip } of refined?.items || candidates) {
     const preview = previews.get(index)!;
     trip.sourceHash = duplicateKey(trip);
@@ -495,7 +512,7 @@ export function rowsToTrips(
       existingKeys.has(trip.sourceHash) ||
       trips.some((t) => t.sourceHash === trip.sourceHash)
     ) {
-      review.push({ index, ...preview, status: "duplicate", reason: existingKeys.has(trip.sourceHash) ? "Diese Fahrt ist bereits gespeichert." : "Diese Fahrt steht bereits weiter oben in dieser Datei.", trip, date: trip.date, classification: trip.tripType });
+      review.push({ index, ...preview, status: "duplicate", reason: existingKeys.has(trip.sourceHash) ? "Diese Fahrt ist bereits gespeichert." : REPEATED_ROW, trip, date: trip.date, classification: trip.tripType });
       duplicates++;
       continue;
     }
