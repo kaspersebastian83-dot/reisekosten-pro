@@ -57,6 +57,24 @@ describe("Importprüfung", () => {
     expect(mit.trips[0].businessKm).toBe(68);
     expect(mit.review[0].reason).not.toContain(KEINE_STRECKE);
   });
+  it.each([
+    ["01.12.2026 08:15", "2026-12-01"], ["2026-12-01 00:00:00", "2026-12-01"], ["2026-12-01T00:00:00.000Z", "2026-12-01"],
+    ["Di 01.12.2026", "2026-12-01"], ["Dienstag, 01.12.2026", "2026-12-01"], ["Di., 01.12.26 08:15 Uhr", "2026-12-01"],
+  ])("liest das Datum aus „%s“ richtig (nicht als 12. Januar oder Vortag)", (text, iso) => {
+    const zeile = { Datum: text, Zielort: "Bonn", km: "10" };
+    expect(rowsToTrips([zeile], suggestMapping(Object.keys(zeile)), []).trips.map((t) => t.date)).toEqual([iso]);
+  });
+  it.each(["12/2026", "Dezember 2026", "31.02.2026 08:00", "46357"])("rät bei „%s“ kein Datum, sondern meldet es", (text) => {
+    const zeile = { Datum: text, Zielort: "Bonn", km: "10" };
+    const { review, trips } = rowsToTrips([zeile], suggestMapping(Object.keys(zeile)), []);
+    expect(trips).toHaveLength(0);
+    expect(review[0].reason).toContain("Datum ungültig");
+  });
+  it("liest Kilometerstände mit Tausenderpunkt als ganze Kilometer", () => {
+    const zeile = { Datum: "14.07.2026", Zielort: "Bonn", km: "68.5", "Kilometerstand Start": "45.100", "Kilometerstand Ende": "45.168 km" };
+    const [trip] = rowsToTrips([zeile], suggestMapping(Object.keys(zeile)), []).trips;
+    expect([trip.kmStart, trip.kmEnd, trip.businessKm]).toEqual([45100, 45168, 68.5]);
+  });
   it("zeigt private und Arbeitsweg-Zeilen mit Gründen", () => {
     const headers = ["Abfahrt_datum", "Abfahrt_uhrzeit", "Ankunft_datum", "Ankunft_uhrzeit", "Betrieb_km", "Arbeitsweg_km", "Privat_km"];
     const rows = [{ Abfahrt_datum: source.date, Betrieb_km: 0, Arbeitsweg_km: 10, Privat_km: 0 }, { Abfahrt_datum: source.date, Betrieb_km: 0, Arbeitsweg_km: 0, Privat_km: 10 }];

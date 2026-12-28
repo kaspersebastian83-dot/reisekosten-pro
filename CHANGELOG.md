@@ -1,5 +1,14 @@
 # Release Notes
 
+## 1.21.2 – 27. Dezember 2026
+
+Durchsicht der Spektron-Apps: zwei Korrekturen am Import allgemeiner Fahrtenbücher (`lib/importer.ts`). Berechnung und
+Vimcar-Import unverändert.
+- **Datum mit Uhrzeit oder Wochentag:** „01.12.2026 08:15“ wurde als 12. Januar gelesen, „2026-12-01 00:00:00“ als Vortag.
+  Jetzt zählt der richtige Tag. Ein Datum, das die App nicht kennt, wird nicht mehr geraten, sondern in der Vorschau gemeldet.
+- **Kilometerstand mit Punkt:** „45.100“ wurde als 45,1 km gelesen, jetzt als 45.100 km.
+- Schon importierte Fahrten ändern sich nicht.
+
 ## 1.21.1 – 23. Dezember 2026
 
 Drei Korrekturen am Vimcar-Import aus 1.21.0 (Codex-Hinweise zu PR #66). Berechnung (`buildStatement`) unverändert.

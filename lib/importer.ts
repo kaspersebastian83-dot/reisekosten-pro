@@ -280,7 +280,10 @@ function spreadsheetCellValue(cell: import("exceljs").Cell): unknown {
 
 function excelDate(value: unknown) {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
-  const s = String(value ?? "").trim();
+  // Uhrzeit dahinter („01.12.2026 08:15“, „2026-12-01T00:00:00“) und Wochentag davor („Di 01.12.2026“) gehören nicht zum Datum.
+  const s = String(value ?? "").trim()
+    .replace(/^(?:mo|di|mi|do|fr|sa|so)[a-zäöü]*\.?,?\s+(?=\d)/i, "")
+    .replace(/^(\d{1,4}[./-]\d{1,2}[./-]\d{1,4})(?:,?\s+|T)\d{1,2}:\d{2}.*$/, "$1");
   const de = s.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})$/);
   if (de) {
     const iso = `${de[3].length === 2 ? "20" + de[3] : de[3]}-${de[2].padStart(2, "0")}-${de[1].padStart(2, "0")}`;
@@ -289,8 +292,8 @@ function excelDate(value: unknown) {
   }
   const iso = s.match(/^\d{4}-\d{2}-\d{2}$/);
   if (iso) { const d = new Date(s + "T12:00:00Z"); return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s ? s : ""; }
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+  // Kein Raten mit new Date(s): das liest „01.12.2026 …“ als 12. Januar. Unbekanntes meldet die Vorschau als ungültiges Datum.
+  return "";
 }
 
 function time(value: unknown) {
@@ -323,6 +326,10 @@ const num = (v: unknown) => {
   const number = Number(normalized.replace(/[^0-9.-]/g, ""));
   return Number.isFinite(number) ? number : 0;
 };
+
+/** Kilometerstand (Tacho): „45.100“ ist fünfundvierzigtausend, nicht 45,1. */
+const kmStand = (v: unknown) =>
+  num(typeof v === "string" && /^\d{1,3}(?:\.\d{3})+(?:\s*km)?$/i.test(v.trim()) ? v.replace(/\./g, "") : v);
 
 const REPEATED_ROW = "Diese Fahrt steht bereits weiter oben in dieser Datei.";
 
@@ -424,8 +431,8 @@ export function rowsToTrips(
         selectedVehicle?.ownership === "privatwagen"
           ? "privatfahrzeug"
           : "firmenfahrzeug",
-      kmStart: get("kmStart") ? num(get("kmStart")) : undefined,
-      kmEnd: get("kmEnd") ? num(get("kmEnd")) : undefined,
+      kmStart: get("kmStart") ? kmStand(get("kmStart")) : undefined,
+      kmEnd: get("kmEnd") ? kmStand(get("kmEnd")) : undefined,
       businessKm: num(get("businessKm")),
       totalKm: num(get("totalKm")) || undefined,
       commuteKm: num(get("commuteKm")) || undefined,
