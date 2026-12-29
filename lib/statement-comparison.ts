@@ -1,7 +1,7 @@
 import { buildStatement, round2, tariffFor } from './calculations';
 import { emptyState } from './config';
 import { receiptIdentity } from './receipt-images';
-import type { AppState, Expense, StatementData, StatementSnapshot, Tariff, Trip } from './types';
+import type { AppState, Expense, StatementData, StatementSnapshot, Tariff, Trip, VehicleProfile } from './types';
 
 export interface StatementChange {
   kind: 'added' | 'removed' | 'changed';
@@ -26,7 +26,12 @@ export function stableValue(value: unknown): string {
   return JSON.stringify(value, (_key, item) => item && typeof item === 'object' && !Array.isArray(item)
     ? Object.fromEntries(Object.keys(item).sort().map(key => [key, item[key]])) : item);
 }
-const show = (value: unknown): string => value === undefined || value === null || value === '' ? '–' : typeof value === 'boolean' ? value ? 'Ja' : 'Nein' : typeof value === 'object' ? stableValue(value) : String(value);
+const dateDe = (value: string) => value.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3.$2.$1');
+/** Nur Anzeige: Datum und Zahlen deutsch, Listen als Text. Verglichen wird immer mit stableValue. */
+const show = (value: unknown): string => value === undefined || value === null || value === '' ? '–' : typeof value === 'boolean' ? value ? 'Ja' : 'Nein'
+  : typeof value === 'number' ? value.toLocaleString('de-DE', { maximumFractionDigits: 6 })
+  : Array.isArray(value) ? value.map(show).join(' · ') || '–' : typeof value === 'object' ? stableValue(value) : dateDe(String(value));
+const showVehicle = (vehicle: VehicleProfile) => [vehicle.name, vehicle.ownership, vehicle.plate].filter(Boolean).join(' · ') || 'Ohne Bezeichnung';
 const versionsFor = (state: AppState, month: string) => state.statements.filter(item => item.month === month).sort((a, b) => b.version - a.version);
 export const isClosedStatement = (item: StatementSnapshot) => item.locked && ['freigegeben', 'ausgezahlt'].includes(item.status);
 const snapshotTrips = (snapshot: StatementSnapshot) => [...new Map(snapshot.data.rows.flatMap(row => row.trips).map(trip => [trip.id, trip])).values()];
@@ -74,9 +79,9 @@ function mealDays(trip: Trip, month: string) {
   return meals;
 }
 function showMeals(value: Record<string, unknown>) {
-  return Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([date, meals]) => `${date}: ${Object.entries({ breakfast: 'Frühstück', lunch: 'Mittagessen', dinner: 'Abendessen' }).filter(([key]) => (meals as Record<string, boolean>)?.[key]).map(([, label]) => label).join(', ')}`).join(' · ') || 'Keine gestellten Mahlzeiten im Monat';
+  return Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([date, meals]) => `${dateDe(date)}: ${Object.entries({ breakfast: 'Frühstück', lunch: 'Mittagessen', dinner: 'Abendessen' }).filter(([key]) => (meals as Record<string, boolean>)?.[key]).map(([, label]) => label).join(', ')}`).join(' · ') || 'Keine gestellten Mahlzeiten im Monat';
 }
-const tariffLabel = (tariff?: Tariff) => tariff ? `${tariff.label} · ${tariff.amount.toLocaleString('de-DE')} ${tariff.unit === 'percent' ? '%' : 'EUR'} · ab ${tariff.validFrom}${tariff.validTo ? ` bis ${tariff.validTo}` : ''} · ${tariff.source} · Prüfstand ${tariff.checkedAt}` : 'Kein anwendbarer Tarif';
+const tariffLabel = (tariff?: Tariff) => tariff ? `${tariff.label} · ${tariff.amount.toLocaleString('de-DE')} ${tariff.unit === 'percent' ? '%' : 'EUR'} · ab ${dateDe(tariff.validFrom)}${tariff.validTo ? ` bis ${dateDe(tariff.validTo)}` : ''} · ${tariff.source} · Prüfstand ${dateDe(tariff.checkedAt)}` : 'Kein anwendbarer Tarif';
 type ComparedExpense = Omit<Partial<Expense>, 'paymentType' | 'reimbursementStatus'> & Pick<Expense, 'id' | 'date' | 'category' | 'description'> & { paymentType?: string; reimbursementStatus?: string };
 function receiptLabel(expense: ComparedExpense) {
   return expense.receipt ? `${expense.receipt.name} · ${expense.receipt.type} · ${expense.receipt.size} Bytes` : 'Kein Beleg gespeichert';
@@ -97,10 +102,10 @@ export function compareSnapshotWithCurrent(state: AppState, month: string, snaps
     if (oldMap.size !== before.length || newMap.size !== after.length) result.limitations.push('Mehrfach vergebene Eintragskennungen schränken den Vergleich ein.');
     for (const id of new Set([...oldMap.keys(), ...newMap.keys()])) {
       const old = oldMap.get(id); const current = newMap.get(id); const entry = current || old!;
-      const label = type === 'trip' ? `Dienstreise ${entry.date} · ${(entry as Trip).destination || (entry as Trip).purpose || id}` : `${(entry as Expense).category} ${entry.date} · ${(entry as Expense).description || id}`;
+      const label = type === 'trip' ? `Dienstreise ${dateDe(entry.date)} · ${(entry as Trip).destination || (entry as Trip).purpose || id}` : `${(entry as Expense).category} ${dateDe(entry.date)} · ${(entry as Expense).description || id}`;
       if (!old || !current) {
         const raw = type === 'trip' ? state.trips.find(item => item.id === id) : state.expenses.find(item => item.id === id);
-        add('data', label, [{ field: 'Monatszugehörigkeit', before: old ? 'Im gespeicherten Monatsstand' : 'Nicht im gespeicherten Monatsstand', after: current ? 'Im aktuellen Monatsstand' : raw?.status === 'storniert' ? 'Status: storniert' : raw ? `Nicht mehr im Monatsstand · Datum ${raw.date}` : 'Eintrag nicht mehr vorhanden' }, { field: type === 'trip' ? 'Reisezeit' : 'Bruttobetrag', before: old ? type === 'trip' ? `${(old as Trip).startTime} – ${(old as Trip).endTime}` : show((old as Expense).gross) : '–', after: current ? type === 'trip' ? `${(current as Trip).startTime} – ${(current as Trip).endTime}` : show((current as Expense).gross) : '–' }], old ? 'removed' : 'added');
+        add('data', label, [{ field: 'Monatszugehörigkeit', before: old ? 'Im gespeicherten Monatsstand' : 'Nicht im gespeicherten Monatsstand', after: current ? 'Im aktuellen Monatsstand' : raw?.status === 'storniert' ? 'Status: storniert' : raw ? `Nicht mehr im Monatsstand · Datum ${dateDe(raw.date)}` : 'Eintrag nicht mehr vorhanden' }, { field: type === 'trip' ? 'Reisezeit' : 'Bruttobetrag', before: old ? type === 'trip' ? `${(old as Trip).startTime} – ${(old as Trip).endTime}` : show((old as Expense).gross) : '–', after: current ? type === 'trip' ? `${(current as Trip).startTime} – ${(current as Trip).endTime}` : show((current as Expense).gross) : '–' }], old ? 'removed' : 'added');
         continue;
       }
       add('data', label, fieldChanges(old, current, labels, knownOnly));
@@ -123,8 +128,8 @@ export function compareSnapshotWithCurrent(state: AppState, month: string, snaps
     if (oldExpenses.some(expense => expense.tripId === id) && !snapshot.relatedTripsSnapshot) continue;
     const previous = snapshot.relatedTripsSnapshot?.find(trip => trip.id === id);
     const current = state.trips.find(trip => trip.id === id);
-    if (!previous || !current) { if (stableValue(previous) !== stableValue(current)) add('document', `Zugeordnete Reise ${id}`, [{ field: 'Zuordnungsgrundlage', before: previous ? `${previous.date} · ${previous.order}` : 'Keine Reise gespeichert', after: current ? `${current.date} · ${current.order}` : 'Reise nicht mehr vorhanden' }]); }
-    else add('document', `Zugeordnete Reise ${previous.date} · ${previous.destination}`, fieldChanges(previous, current, { date: 'Abfahrt Datum', endDate: 'Rückkehr Datum', order: 'Projekt', destination: 'Reiseziel', vehicleId: 'Fahrzeugzuordnung', vehicleType: 'Fahrzeugart', status: 'Status' }));
+    if (!previous || !current) { if (stableValue(previous) !== stableValue(current)) add('document', `Zugeordnete Reise ${id}`, [{ field: 'Zuordnungsgrundlage', before: previous ? `${dateDe(previous.date)} · ${previous.order}` : 'Keine Reise gespeichert', after: current ? `${dateDe(current.date)} · ${current.order}` : 'Reise nicht mehr vorhanden' }]); }
+    else add('document', `Zugeordnete Reise ${dateDe(previous.date)} · ${previous.destination}`, fieldChanges(previous, current, { date: 'Abfahrt Datum', endDate: 'Rückkehr Datum', order: 'Projekt', destination: 'Reiseziel', vehicleId: 'Fahrzeugzuordnung', vehicleType: 'Fahrzeugart', status: 'Status' }));
   }
 
   const oldSettings = snapshot.settingsSnapshot;
@@ -137,7 +142,7 @@ export function compareSnapshotWithCurrent(state: AppState, month: string, snaps
     const vehicleIds = new Set([...previousTrips, ...currentTrips, ...(snapshot.relatedTripsSnapshot || []), ...state.trips.filter(trip => referencedIds.has(trip.id)), ...oldExpenses, ...currentExpenses].map(item => item.vehicleId).filter(Boolean));
     for (const id of vehicleIds) {
       const old = (oldSettings.vehicles || []).find(item => item.id === id); const current = state.settings.vehicles.find(item => item.id === id);
-      if (!old || !current) { if (stableValue(old) !== stableValue(current)) add('data', `Verwendetes Fahrzeug ${id}`, [{ field: 'Fahrzeugprofil', before: old ? show(old) : 'Nicht vorhanden', after: current ? show(current) : 'Nicht vorhanden' }]); continue; }
+      if (!old || !current) { if (stableValue(old) !== stableValue(current)) add('data', `Verwendetes Fahrzeug ${(old || current)?.name || id}`, [{ field: 'Fahrzeugprofil', before: old ? showVehicle(old) : 'Nicht vorhanden', after: current ? showVehicle(current) : 'Nicht vorhanden' }]); continue; }
       add('data', `Verwendetes Fahrzeug ${old.name}`, fieldChanges(old, current, { ownership: 'Fahrzeugart', reimbursementMethod: 'Erstattungsmethode' }));
       add('document', `Verwendetes Fahrzeug ${old.name}`, fieldChanges(old, current, { name: 'Bezeichnung', plate: 'Kennzeichen' }));
     }
@@ -158,20 +163,20 @@ export function compareSnapshotWithCurrent(state: AppState, month: string, snaps
     for (const kind of kinds) {
       const previous = tariffFor(oldTariffSettings, date, kind); const next = tariffFor(state.settings, date, kind);
       if (oldTariffs && stableValue(previous) !== stableValue(next)) {
-        if (!previous || !next || previous.amount !== next.amount || previous.unit !== next.unit || previous.country !== next.country) add('data', `Anwendbarer Tarif ${date}`, [{ field: 'Tarifstand', before: tariffLabel(previous), after: tariffLabel(next) }]);
-        else add('document', `Tarifdokumentation ${date}`, fieldChanges(previous, next, { label: 'Tarifbezeichnung', source: 'Quelle', checkedAt: 'Prüfstand', validFrom: 'Gültig ab' }));
+        if (!previous || !next || previous.amount !== next.amount || previous.unit !== next.unit || previous.country !== next.country) add('data', `Anwendbarer Tarif ${dateDe(date)}`, [{ field: 'Tarifstand', before: tariffLabel(previous), after: tariffLabel(next) }]);
+        else add('document', `Tarifdokumentation ${dateDe(date)}`, fieldChanges(previous, next, { label: 'Tarifbezeichnung', source: 'Quelle', checkedAt: 'Prüfstand', validFrom: 'Gültig ab' }));
         // A changed future end date is immaterial when both rates cover this day.
       }
     }
     if (old && current) {
-      add('data', `Berechnung ${date}`, fieldChanges(old, current, { firstStart: 'Erster Beginn', lastEnd: 'Letzte Rückkehr', absenceMinutes: 'Abwesenheitsminuten', totalKm: 'Kilometer im Monat', allowanceBefore: 'Verpflegung vor Kürzungen', breakfastCut: 'Frühstückskürzung', lunchCut: 'Mittagskürzung', dinnerCut: 'Abendkürzung', allowanceAfter: 'Verpflegung nach Kürzungen', mileage: 'Kilometererstattung', fuel: 'Tanken', accommodation: 'Hotel', other: 'Weitere Kosten', companyPaid: 'Vom Unternehmen bezahlt', reimbursed: 'Als erstattet erfasste Kosten', privatelyAdvanced: 'Privat vorgestreckt', openAmount: 'Persönlicher Erstattungsbetrag laut Rechenstand' }));
-      if (old.warnings.slice().sort().join('|') !== current.warnings.slice().sort().join('|')) add('document', `Berechnungsprüfung ${date}`, [{ field: 'Prüfhinweise', before: show(old.warnings), after: show(current.warnings) }]);
+      add('data', `Berechnung ${dateDe(date)}`, fieldChanges(old, current, { firstStart: 'Erster Beginn', lastEnd: 'Letzte Rückkehr', absenceMinutes: 'Abwesenheitsminuten', totalKm: 'Kilometer im Monat', allowanceBefore: 'Verpflegung vor Kürzungen', breakfastCut: 'Frühstückskürzung', lunchCut: 'Mittagskürzung', dinnerCut: 'Abendkürzung', allowanceAfter: 'Verpflegung nach Kürzungen', mileage: 'Kilometererstattung', fuel: 'Tanken', accommodation: 'Hotel', other: 'Weitere Kosten', companyPaid: 'Vom Unternehmen bezahlt', reimbursed: 'Als erstattet erfasste Kosten', privatelyAdvanced: 'Privat vorgestreckt', openAmount: 'Persönlicher Erstattungsbetrag laut Rechenstand' }));
+      if (old.warnings.slice().sort().join('|') !== current.warnings.slice().sort().join('|')) add('document', `Berechnungsprüfung ${dateDe(date)}`, [{ field: 'Prüfhinweise', before: show(old.warnings), after: show(current.warnings) }]);
     }
   }
   if (result.current) {
     const old = snapshot.data.totals; const current = result.current.totals;
     result.deltas = { allowance: round2(current.allowance - old.allowance), mileage: round2(current.mileage - old.mileage), accommodation: round2(current.accommodation - old.accommodation), other: round2(current.other + current.fuel - old.other - old.fuel), grandTotal: round2(current.grandTotal - old.grandTotal), personal: round2(current.openAmount - old.openAmount) };
-    if (Object.values(result.deltas).some(value => !Number.isFinite(value))) { result.deltas = undefined; result.limitations.push('Mindestens ein Berechnungsbetrag ist nicht valide.'); }
+    if (Object.values(result.deltas).some(value => !Number.isFinite(value))) { result.deltas = undefined; result.limitations.push('Mindestens ein Berechnungsbetrag ist ungültig.'); }
   }
   result.hasChanges = !!(result.changes.length || result.documentChanges.length || (result.deltas && Object.values(result.deltas).some(value => value !== 0)));
   return result;

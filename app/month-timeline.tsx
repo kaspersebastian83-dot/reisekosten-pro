@@ -5,6 +5,7 @@ import { filterTimeline, monthTimeline, timelineFilterLabels, type TimelineEntry
 import { DayDetails } from './calculation-details';
 import { paymentLabel, withoutTripNeeded } from '../lib/receipt-linking';
 import { sendStatusLabel, type SendStatus } from './uebergabe';
+import { anzahl } from './shared';
 
 const euro = (value: number) => value.toLocaleString('de-DE', {style: 'currency', currency: 'EUR'});
 const dayLabel = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString('de-DE', {weekday: 'short', day: '2-digit', month: '2-digit'});
@@ -53,7 +54,7 @@ export function MonthTimeline({state, month, statement, edit, startTrip, filter 
   };
   return <section className="month-timeline" aria-label="Monat im Überblick">
     <h3>Monat im Überblick <small>{state.settings.staffRole === 'innendienst' && !counts.trips ? '' : `${counts.trips} ${counts.trips === 1 ? 'Dienstreise' : 'Dienstreisen'} · `}{counts.expenses} {counts.expenses === 1 ? 'Kostenposition' : 'Kostenpositionen'}</small></h3>
-    {filter && <p className="timeline-filter" role="status">Gefiltert: <b>{timelineFilterLabels[filter]}</b> · {days.flatMap(d => d.entries).length} Einträge <button type="button" className="link" onClick={() => setFilter?.(null)}>Alle anzeigen</button></p>}
+    {filter && <p className="timeline-filter" role="status">Gefiltert: <b>{timelineFilterLabels[filter]}</b> · {anzahl(days.flatMap(d => d.entries).length, 'Eintrag', 'Einträge')} <button type="button" className="link" onClick={() => setFilter?.(null)}>Alle anzeigen</button></p>}
     {filter && days.length === 0 ? <p className="muted">Keine passenden Einträge in diesem Monat.</p> : days.length === 0 ? <div className="timeline-empty"><p>Für diesen Monat ist noch nichts erfasst.</p>{startTrip && state.settings.staffRole !== 'innendienst' && <button className="ghost" onClick={startTrip}>Erste Dienstreise erfassen</button>}</div> :
       <ol className="timeline-days">{days.map(d => <li key={d.date} className="timeline-day">
         <div className="timeline-date"><b>{dayLabel(d.date)}</b>{d.allowance !== null && <small title={d.allowanceReason}>{d.allowance > 0 ? `Verpflegung ${euro(d.allowance)}` : 'keine Pauschale'}</small>}</div>

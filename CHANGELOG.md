@@ -1,5 +1,25 @@
 # Release Notes
 
+## 1.21.3 – 29. Dezember 2026
+
+App am PC und in Handygröße durchgeklickt (nur erfundene Daten). Berechnung (`buildStatement`), Speicherformat und Exporte
+unverändert, außer der Einzahl in der PDF-Übersicht („1 Reise“).
+- **Beleg lesen, Betrag:** Stand unter der Summe „inkl. 7 % MwSt 1,40“, wurde die enthaltene Steuer als Betrag übernommen
+  (1,40 € statt 21,40 €). Jetzt zählt die Summe (`findGross`, `lib/receipt-ocr.ts`).
+- **Beleg lesen, Rechnungsnummer:** „Rechnung Nr. RE-4711“ und „Beleg-Nr: 5512“ werden gelesen. Aus „Rechnungsdatum“ wurde bisher
+  die Nummer „datum“; ein zweiter Beleg desselben Händlers ließ sich dann nicht speichern („bereits als Ausgabe erfasst“).
+- **Beleg lesen, Datum:** Tage, die es nicht gibt (31.02.), werden übersprungen.
+- **Kosten bearbeiten:** Ein anderer USt.-Satz rechnet Netto und Umsatzsteuer neu; bisher blieben beide auf dem alten Satz. Bei
+  Fremdwährung steht an Netto und Umsatzsteuer die Währung des Belegs statt „€“.
+- **Sicherung wiederherstellen, Fahrtenbuch importieren:** Dieselbe Datei lässt sich nach „Abbrechen“ oder einem Fehler erneut
+  wählen; bisher passierte nichts.
+- **Änderungen nach dem Abschluss:** Datum und Zahlen deutsch, Prüfhinweise und Fahrzeug als Text statt als Programmcode
+  (nur Anzeige, `lib/statement-comparison.ts`). Datum und Monat deutsch auch in „Berechnung anzeigen“, Kilometer mit Komma.
+- **Import:** „… Feldern erkannt“ zählt „Nicht importieren“ nicht mehr mit; „Automatisch zuordnen“ wirkt auch nach der Wahl eines
+  Profils; vier Knöpfe sehen wie Knöpfe aus. Eine defekte Excel-Datei wird auf Deutsch gemeldet statt mit einem englischen
+  Programmfehler.
+- **Einzahl:** „1 Hinweis“, „1 Reisetag“, „1 Fahrt importieren“ statt „1 Hinweise“ usw.
+
 ## 1.21.2 – 27. Dezember 2026
 
 Durchsicht der Spektron-Apps: zwei Korrekturen am Import allgemeiner Fahrtenbücher (`lib/importer.ts`). Berechnung und

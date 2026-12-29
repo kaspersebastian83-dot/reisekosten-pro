@@ -99,7 +99,7 @@ export function Backup({
           hidden
           type="file"
           accept=".json"
-          onChange={(e) => restore(e.target.files?.[0])}
+          onChange={(e) => { void restore(e.target.files?.[0]); e.target.value = ""; }}
         />
         <button className="ghost" onClick={() => input.current?.click()}>
           <Upload size={18} />

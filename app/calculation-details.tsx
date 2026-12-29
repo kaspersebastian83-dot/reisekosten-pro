@@ -1,5 +1,6 @@
 import type { DayCalculation, StatementData, StatementRow } from "../lib/types";
 import { round2 } from "../lib/calculations";
+import { monthLabel } from "../lib/month-navigation";
 const euro = (n: number) => n.toLocaleString("de-DE", { style: "currency", currency: "EUR" });
 const date = (d: string) => d.split("-").reverse().join(".");
 const number = (n: number) => n.toLocaleString("de-DE", { maximumFractionDigits: 20 });
@@ -13,7 +14,7 @@ export function DayDetails({ day, frozen = false, tripId, summary }: { day: DayC
       {tripId && <p>Die Spesen gelten gemeinsam für den Tag und werden nicht je Fahrt addiert. Diese Fahrt ist Teil des unten gezeigten Tages.</p>}
       <p>{day.firstStart || "Zeit offen"} – {day.lastEnd || "Zeit offen"} · {Math.floor(day.absenceMinutes / 60)}:{String(day.absenceMinutes % 60).padStart(2, "0")} Std. Abwesenheit{context?.manual ? " (manuell bestätigt)" : ""}</p>
       {day.trips.map((trip) => <p key={trip.id}>{date(trip.date)}{trip.endDate ? ` – ${date(trip.endDate)}` : ""} · {trip.startTime || "Zeit offen"} – {trip.endTime || "Zeit offen"} · {trip.purpose || "Zweck offen"}</p>)}
-      <p>{day.reason}. {context && `Schwelle: ${context.threshold}. Tarif: ${context.rateLabel.replace("partial", "Eintägig").replace("full", "Voller Tag").replace("arrival", "Anreise").replace("departure", "Abreise")}.`}</p>
+      <p>{day.reason}. {context && `Schwelle: ${context.threshold}. Tarif: ${context.rateLabel.replace("partial", "Eintägig").replace("full", "Voller Tag").replace("arrival", "Anreise").replace("departure", "Abreise").replace(/\d{4}-\d{2}-\d{2}/, date)}.`}</p>
       <p>Pauschale vor Kürzung: <b>{euro(day.allowanceBefore)}</b></p>
       <ul>{([ ["breakfast", "Frühstück", day.breakfastCut], ["lunch", "Mittagessen", day.lunchCut], ["dinner", "Abendessen", day.dinnerCut] ] as const).map(([key, label, cut]) =>
         <li key={key}>{label}: {context ? context.meals[key] ? `gestellt · ${number(context.mealPercent[key])} % von ${euro(context.fullRate)}` : "nicht gestellt" : "historische Auswahl nicht gespeichert"} · Kürzung {euro(cut)}</li>)}</ul>
@@ -38,7 +39,7 @@ export function DayDetails({ day, frozen = false, tripId, summary }: { day: DayC
 export function MonthDetails({ statement, frozen = false }: { statement: StatementData; frozen?: boolean }) {
   const t = statement.totals;
   return <details className="calculation-details monthly-details"><summary>Berechnung anzeigen · Monat</summary><div className="calculation-body">
-    <h4>{statement.month} · {frozen ? "Gespeicherter Monatsstand" : "Monatssummen"}</h4>
+    <h4>{monthLabel(statement.month)} · {frozen ? "Gespeicherter Monatsstand" : "Monatssummen"}</h4>
     <p>Die Monatssummen addieren die auf Cent gerundeten Tagesbeträge.</p>
     <div className="table-wrap"><table><thead><tr><th>Tag</th><th>Spesen</th><th>Kilometer</th><th>Offen</th></tr></thead><tbody>{statement.rows.map((r) => <tr key={r.date}><td>{date(r.date)}</td><td>{euro(r.allowanceAfter)}</td><td>{euro(r.mileage)}</td><td>{euro(r.openAmount)}</td></tr>)}</tbody></table></div>
     <p>{euro(t.allowance)} Spesen + {euro(t.mileage)} Kilometer + {euro(t.fuel)} Tanken + {euro(t.accommodation)} Hotel + {euro(t.other)} Sonstiges = <b>{euro(t.grandTotal)} Gesamtkosten</b>.</p>

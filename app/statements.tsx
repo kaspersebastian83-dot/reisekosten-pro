@@ -20,7 +20,7 @@ import { exportCsv, exportExcel, exportPdf, printPdf, exportZip, correctionExpor
 import { DayDetails, MonthDetails } from "./calculation-details";
 import { openInboxItems } from "../lib/entry-removal";
 import type { TimelineFilter } from "../lib/month-timeline";
-import { dateDe, duration, euro, uid } from "./shared";
+import { anzahl, dateDe, duration, euro, uid } from "./shared";
 
 function MonthChecks({state, month, update, notify, viewRules, showIssues, startInbox}: {
   state: AppState; month: string;
@@ -62,7 +62,7 @@ function MonthChecks({state, month, update, notify, viewRules, showIssues, start
       });
       return s;
     });
-    notify(`${confirmable.length} eindeutige Fahrten bestätigt`);
+    notify(`${anzahl(confirmable.length, "eindeutige Fahrt", "eindeutige Fahrten")} bestätigt`);
   };
   const tripIssues = monthTrips.filter(t => t.warnings.length || t.status === "ungeprüft" || t.status === "importiert").length;
   const expenseIssues = monthExpenses.filter(e => e.warnings.length || e.status === "ungeprüft").length;
@@ -80,9 +80,9 @@ function MonthChecks({state, month, update, notify, viewRules, showIssues, start
         <CheckRow label="Fehlende Belege" value={missingReceipts} go={() => showIssues("receipts")} />
         <CheckRow label="Mögliche Duplikate" value={duplicates} go={() => showIssues("duplicates")} />
       </div>
-      <p>{openInboxItems(state).length} Belege im Eingang insgesamt.{openInboxItems(state).length > 0 && <> <button className="ghost" onClick={startInbox}>Belege nacheinander zuordnen</button></>}</p>
+      <p>{anzahl(openInboxItems(state).length, "Beleg", "Belege")} im Eingang insgesamt.{openInboxItems(state).length > 0 && <> <button className="ghost" onClick={startInbox}>Belege nacheinander zuordnen</button></>}</p>
     </details>
-    {confirmable.length > 0 && <div className="batch-confirm"><span><b>{confirmable.length} vollständige Fahrten</b> können gemeinsam bestätigt werden.</span><button className="primary" onClick={confirmClearTrips}>Eindeutige Zeiten bestätigen</button></div>}
+    {confirmable.length > 0 && <div className="batch-confirm"><span><b>{anzahl(confirmable.length, "vollständige Fahrt", "vollständige Fahrten")}</b> {confirmable.length === 1 ? "kann" : "können gemeinsam"} bestätigt werden.</span><button className="primary" onClick={confirmClearTrips}>Eindeutige Zeiten bestätigen</button></div>}
     <button className="link" onClick={viewRules}>Tarife und Regeln ansehen</button>
   </section>;
 }
@@ -339,7 +339,7 @@ export function Statements({
                     {r.destinations.join(", ")}
                     <small>{r.trips.map((t) => t.purpose).join(", ")}</small>
                   </td>
-                  <td>{r.totalKm}</td>
+                  <td>{r.totalKm.toLocaleString("de-DE")}</td>
                   <td>{euro(r.allowanceBefore)}</td>
                   <td>{r.breakfastCut + r.lunchCut + r.dinnerCut ? "-" : ""}{euro(r.breakfastCut + r.lunchCut + r.dinnerCut)}</td>
                   <td>
@@ -414,9 +414,9 @@ export function Statements({
             })}
           </h2>
           <p>
-            {statement.rows.length} Reisetage ·{" "}
-            {exportState.expenses.filter((e) => e.date.startsWith(month) && e.status !== "storniert").length}{" "}
-            Kostenpositionen · Gespeicherter Entwurfs- und Tarifstand.
+            {anzahl(statement.rows.length, "Reisetag", "Reisetage")} ·{" "}
+            {anzahl(exportState.expenses.filter((e) => e.date.startsWith(month) && e.status !== "storniert").length, "Kostenposition", "Kostenpositionen")}{" "}
+            · Gespeicherter Entwurfs- und Tarifstand.
           </p>
           {versions.length > 0 && <label className="statement-version-picker">Historische Version / aktueller Entwurf<select aria-label="Abrechnungsversion" value={existing.id} onChange={event => setSelectedVersionId(event.target.value)}>{versions.map(version => <option key={version.id} value={version.id}>Version {version.version} · {versionStatus(version)} · erstellt {dateDe(version.createdAt?.slice(0,10))}</option>)}</select></label>}
           {existing && <p>Freigabestatus: {existing.status}. {(() => { const closing = state.changes.filter(change => change.entityId === existing.id && change.field === 'Status' && (change.newValue === 'freigegeben' || (typeof change.newValue === 'object' && change.newValue !== null && 'status' in change.newValue && change.newValue.status === 'freigegeben'))).at(-1); return closing ? `Abgeschlossen am ${dateDe(closing.changedAt.slice(0,10))}.` : existing.locked ? 'Historisches Abschlussdatum ist nicht gesondert gespeichert.' : ''; })()}</p>}

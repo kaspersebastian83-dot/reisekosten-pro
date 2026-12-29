@@ -14,13 +14,30 @@ const parseGermanNumber = (value: string) => {
 };
 
 function parseDate(text: string) {
-  const match = text.match(/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](20\d{2}|\d{2})\b/);
-  if (!match) return undefined;
-  const year = match[3].length === 2 ? `20${match[3]}` : match[3];
-  const date = `${year}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
-  return Number.isNaN(new Date(`${date}T12:00:00`).getTime())
-    ? undefined
-    : date;
+  // Erstes Datum, das es wirklich gibt: „31.02.2026“ (verlesen) wird übersprungen.
+  for (const match of text.matchAll(/\b(\d{1,2})[.\/-](\d{1,2})[.\/-](20\d{2}|\d{2})\b/g)) {
+    const year = match[3].length === 2 ? `20${match[3]}` : match[3];
+    const date = `${year}-${match[2].padStart(2, "0")}-${match[1].padStart(2, "0")}`;
+    const parsed = new Date(`${date}T12:00:00Z`);
+    if (!Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date) return date;
+  }
+  return undefined;
+}
+
+/**
+ * Rechnungs-, Beleg- oder Bonnummer: „Rechnung Nr. RE-4711“, „Beleg-Nr: 5512“, „Bon 1234“. Nur mit Ziffer und kein Datum –
+ * sonst würde aus „Rechnungsdatum“ die Nummer „datum“ und der nächste Beleg desselben Händlers gälte als doppelt.
+ */
+function parseInvoiceNumber(text: string) {
+  const isNumber = (value: string) => /\d/.test(value) && !/^(\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{4}-\d{2}-\d{2})$/.test(value);
+  for (const pattern of [
+    /(?:rechnungs?|rech\.?|beleg|bon)[ \t.-]*(?:nr|nummer)\b[\s.:#-]*([A-Z0-9][A-Z0-9\/-]{3,})/gi,
+    /(?:rechnung|beleg|bon)[ \t.:#-]+([A-Z0-9][A-Z0-9\/-]{3,})/gi,
+  ]) {
+    const hit = [...text.matchAll(pattern)].find((match) => isNumber(match[1]));
+    if (hit) return hit[1];
+  }
+  return undefined;
 }
 
 /*
@@ -29,10 +46,13 @@ function parseDate(text: string) {
  *   2  Summenzeile: „Summe“, „Gesamt“, „Total“, „Betrag“
  *   1  sonstige Zeile mit Betrag
  *  –   nie der Bruttobetrag: Netto, Zwischensumme, Steuerzeilen (ohne „inkl.“), gegeben/Rückgeld, Trinkgeld, Rabatt
+ * „inkl. 7 % MwSt 1,40“ nennt auf vielen Kassenbons nur die enthaltene Steuer: Ist der Betrag kleiner als Summe, Netto oder
+ * (ohne beides) eine andere Zeile, zählt er als Steuer.
  * Genommen wird der größte Betrag der höchsten vorhandenen Stufe. Stehen Netto und Steuer lesbar da und gibt es
  * einen Betrag = Netto + Steuer, ist das der Bruttobetrag (Rückmeldung: oft wurde die Nettosumme gelesen).
  */
 const BRUTTO = /(zu\s*zahlen|zahlbetrag|brutto|endbetrag|endsumme|gesamtbetrag|rechnungsbetrag|amount\s*due|grand\s*total|\binkl\b|\bincl\b|inklusive)/i;
+const NUR_INKL = /\b(inkl|incl|inklusive)\b/i;
 const SUMME = /(summe|gesamt|total|betrag)/i;
 const NETTO = /(netto|\bnet\b|zwischen\s*-?\s*summe|zw\.?\s*-?\s*summe|sub\s*-?\s*total|exkl|excl|ohne\s*(mwst|ust|steuer))/i;
 const STEUER = /(mwst|mw\.?\s*st|\bust\b|u\.\s*st|umsatzsteuer|mehrwertsteuer|steuer|\btax\b|\bvat\b)/i;
@@ -51,7 +71,7 @@ const cents = (n: number) => Math.round(n * 100);
 
 function findGross(lines: string[]) {
   const candidates: Array<{ amount: number; tier: number }> = [];
-  const netto: number[] = [], steuer: number[] = [];
+  const netto: number[] = [], steuer: number[] = [], inklSteuer: number[][] = [];
   for (const line of lines) {
     const amounts = lineAmounts(line);
     if (!amounts.length) continue;
@@ -59,8 +79,18 @@ function findGross(lines: string[]) {
     if (NETTO.test(line) && !/brutto/i.test(line)) { netto.push(...amounts); continue; }
     if (STEUER.test(line) && !brutto) { steuer.push(...amounts); continue; }
     if (KEIN_BETRAG.test(line)) continue;
+    if (STEUER.test(line) && NUR_INKL.test(line) && !BRUTTO.test(line.replace(/\b(inkl|incl|inklusive)\b/gi, " ")) && !/(summe|gesamt|total)/i.test(line)) {
+      inklSteuer.push(amounts);
+      continue;
+    }
     const tier = brutto ? 3 : SUMME.test(line) ? 2 : 1;
     for (const amount of amounts) candidates.push({ amount, tier });
+  }
+  const summen = [...netto, ...candidates.filter((c) => c.tier >= 2).map((c) => c.amount)];
+  const vergleich = Math.max(0, ...(summen.length ? summen : candidates.map((c) => c.amount)));
+  for (const amounts of inklSteuer) {
+    if (Math.max(...amounts) < vergleich) steuer.push(...amounts);
+    else for (const amount of amounts) candidates.push({ amount, tier: 3 });
   }
   // Netto + Steuer = Brutto, wenn dieser Betrag auf dem Beleg steht.
   for (const n of netto) for (const t of steuer) {
@@ -146,9 +176,7 @@ export function parseReceiptText(rawText: string): ReceiptSuggestion {
   const gross = findGross(lines);
   const currency = detectCurrency(rawText);
   const category = inferCategory(rawText);
-  const invoiceNumber = rawText.match(
-    /(?:rechnungs?(?:nr|nummer)?|beleg(?:nr|nummer)?|bon)[\s.:#-]*([A-Z0-9\/-]{4,})/i,
-  )?.[1];
+  const invoiceNumber = parseInvoiceNumber(rawText);
   const confidence = Math.min(
     100,
     (merchant ? 20 : 0) +

@@ -333,7 +333,7 @@ export function Expenses({
                 />
               </label>
               <label>
-                Netto (€)
+                Netto ({editing.currency && editing.currency !== "EUR" ? editing.currency : "€"})
                 <input
                   type="number"
                   step="0.01"
@@ -349,7 +349,9 @@ export function Expenses({
                   value={editing.vatRate}
                   onChange={(e) => {
                     touched.current.add("vatRate");
-                    setEditing({ ...editing, vatRate: Number(e.target.value) });
+                    const vatRate = Number(e.target.value);
+                    const net = round2(editing.gross / (1 + vatRate / 100));
+                    setEditing({ ...editing, vatRate, net, vat: round2(editing.gross - net) });
                   }}
                 >
                   <option value="0">0 %</option>
@@ -361,7 +363,7 @@ export function Expenses({
                 Umsatzsteuer
                 <input
                   disabled
-                  value={euro(round2(editing.gross - editing.net))}
+                  value={round2(editing.gross - editing.net).toLocaleString("de-DE", { style: "currency", currency: editing.currency || "EUR" })}
                 />
               </label>
               <label>

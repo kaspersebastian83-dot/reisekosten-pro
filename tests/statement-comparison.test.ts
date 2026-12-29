@@ -97,6 +97,17 @@ describe('Monatsspezifischer Vergleich historischer Abschlüsse', () => {
     vehicle.name = 'Synthetisch umbenannt'; expect(compare(state).documentChanges.length).toBeGreaterThan(0);
     vehicle.reimbursementMethod = 'tatsächliche Kosten'; expect(compare(state).changes.length).toBeGreaterThan(0);
   });
+  it('zeigt Datum, Zahlen, Prüfhinweise und Fahrzeuge deutsch und ohne Programmcode', () => {
+    const state = fixture(); const [reise] = state.trips;
+    reise.date = '2026-06-11'; reise.endDate = '2026-06-11'; reise.businessKm = 12.5; reise.warnings = ['Hinweis A', 'Hinweis B'];
+    reise.vehicleId = 'neu'; state.settings.vehicles.push({ id: 'neu', name: 'Neuer Wagen', plate: 'K-XX 1', ownership: 'privatwagen', reimbursementMethod: 'pauschale', active: true });
+    const result = compare(state); const all = [...result.changes, ...result.documentChanges]; const fields = all.flatMap(item => item.fields);
+    expect(fields).toContainEqual({ field: 'Abfahrt Datum', before: '10.06.2026', after: '11.06.2026' });
+    expect(fields.find(item => item.field === 'Dienstliche Kilometer')?.after).toBe('12,5');
+    expect(fields.find(item => item.field === 'Gespeicherte Prüfhinweise')?.after).toBe('Hinweis A · Hinweis B');
+    expect(JSON.stringify(all)).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(fields.some(item => /[[\]{}]/.test(item.before + item.after))).toBe(false);
+  });
   it('vergleicht gespeicherte externe Reisezuordnungen auch im späteren Rechnungsmonat', () => {
     const state = fixture(); state.statements = []; state.trips[0].date = '2026-05-30'; state.trips[0].endDate = '2026-05-31'; capture(state);
     expect(state.statements[0].relatedTripsSnapshot).toHaveLength(1); expect(compare(state).hasChanges).toBe(false);

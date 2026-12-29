@@ -89,6 +89,14 @@ describe("Bruttobetrag statt Netto (Rückmeldung 1.12)", () => {
     expect(brutto("Deutsche Post\nBriefmarken 3,40\nSumme inkl. MwSt 3,40\nNetto 2,86")).toBe(3.4);
     expect(brutto("Restaurant\nSumme 42,00\nTrinkgeld 4,00\nZu zahlen 46,00")).toBe(46);
   });
+  it("„inkl. 7 % MwSt 1,40“ unter der Summe ist die enthaltene Steuer, nicht der Betrag", () => {
+    expect(parseReceiptText("Summe EUR 21,40\ninkl. 7 % MwSt 1,40").gross).toBe(21.4);
+    expect(parseReceiptText("Gesamt 21,40\nincl. MwSt 19% 3,42").gross).toBe(21.4);
+    expect(parseReceiptText("Papier 16,41\ninkl. 19% MwSt 2,62").gross).toBe(16.41);
+    // Weiterhin brutto, wenn kein größerer Betrag dasteht.
+    expect(parseReceiptText("Netto 37,98\ninkl. MwSt 45,20").gross).toBe(45.2);
+    expect(parseReceiptText("Kaffee 3,50\nKuchen 4,20\ninkl. MwSt 7,70").gross).toBe(7.7);
+  });
   it("nur Netto und Steuer lesbar: wird zusammengezählt", () => {
     expect(brutto("Rechnung\nNetto 50,00\nMwSt 19% 9,50")).toBe(59.5);
   });
@@ -99,5 +107,23 @@ describe("Bruttobetrag statt Netto (Rückmeldung 1.12)", () => {
     expect(parseReceiptText("SBB\nTotal CHF 64.00").currency).toBe("CHF");
     expect(parseReceiptText("Bäckerei\nSumme 4,50").currency).toBeUndefined();
     expect(parseReceiptText("Shop\nSumme EUR 4,50\nVisa USD").currency).toBeUndefined();
+  });
+});
+
+describe("Rechnungsnummer und Datum (Sweep 1.21.3)", () => {
+  const nummer = (text: string) => parseReceiptText(text).invoiceNumber;
+  it("liest die Nummer auch hinter „Nr.“", () => {
+    expect(nummer("Rechnung Nr. RE-4711")).toBe("RE-4711");
+    expect(nummer("Rechnungs-Nr.: 77881")).toBe("77881");
+    expect(nummer("Rechnungsdatum 14.12.2026\nBeleg-Nr: 5512")).toBe("5512");
+    expect(nummer("Bon 1234")).toBe("1234");
+  });
+  it("macht aus Wörtern und Daten keine Nummer", () => {
+    for (const text of ["Rechnungsdatum: 14.12.2026", "Rechnungsbetrag 45,00", "Kassenbon vielen Dank", "Rechnung\nMustermann GmbH", "Rechnung 14/12/2026"])
+      expect(nummer(text), text).toBeUndefined();
+  });
+  it("überspringt Tage, die es nicht gibt", () => {
+    expect(parseReceiptText("Datum 31.02.2026\n14.12.2026").date).toBe("2026-12-14");
+    expect(parseReceiptText("Datum 31.02.2026").date).toBeUndefined();
   });
 });

@@ -17,6 +17,7 @@ import { readAllDirections } from "../lib/device-settings";
 import { today } from "../lib/config";
 import type { DirHandleLike } from "../lib/folder-store";
 import type { Expense, Settings } from "../lib/types";
+import { anzahl } from "./shared";
 
 /* ---------- Modus: Außendienst · Innendienst · Bürokasse ---------- */
 
@@ -171,7 +172,7 @@ export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: str
     const alle = await speichern(ergebnis.neu, bilder, false);
     const ordner = meta.ordner ? await ablegen(alle, true) : "";
     const tipp = !meta.ordner && ordnerMoeglich() ? " Tipp: „Bürokasse-Ordner wählen“, dann wird alles auf dem Laufwerk abgelegt." : "";
-    return `${ergebnis.neu.length} neue Einträge übernommen, ${ergebnis.vorhanden} waren schon da.${ordner}${tipp}${ergebnis.konflikte.length ? ` Achtung: ${ergebnis.konflikte.join(" ")}` : ""}`;
+    return `${anzahl(ergebnis.neu.length, "neuer Eintrag", "neue Einträge")} übernommen, ${ergebnis.vorhanden} ${ergebnis.vorhanden === 1 ? "war" : "waren"} schon da.${ordner}${tipp}${ergebnis.konflikte.length ? ` Achtung: ${ergebnis.konflikte.join(" ")}` : ""}`;
   });
 
   const ordnerVerbinden = () => ausfuehren(async () => {
@@ -243,7 +244,7 @@ export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: str
 
   /* ----- Kassenbuch ----- */
   const sicherungsStatus = !offen.length ? { klasse: "ok", text: meta.gesendet ? `Alles gesichert (zuletzt ${datumDe(meta.gesendet.slice(0, 10))})` : "Alles gesichert" }
-    : tageSeit(offen.map((r) => r.erfasst).sort()[0]) >= 3 ? { klasse: "alarm", text: `${offen.length} Einträge seit ${tageSeit(offen.map((r) => r.erfasst).sort()[0])} Tagen nicht gesichert – bitte jetzt senden` }
+    : tageSeit(offen.map((r) => r.erfasst).sort()[0]) >= 3 ? { klasse: "alarm", text: `${anzahl(offen.length, "Eintrag", "Einträge")} seit ${tageSeit(offen.map((r) => r.erfasst).sort()[0])} Tagen nicht gesichert – bitte jetzt senden` }
     : { klasse: "warn", text: `${offen.length} ${offen.length === 1 ? "Eintrag" : "Einträge"} noch nicht gesichert` };
   const kandidaten = (uebernahme?.kosten || []).filter((e) => !records.some((r) => r.quelle === e.id) && e.date >= start.datum && !monatGeschlossen(records, e.date.slice(0, 7)));
 

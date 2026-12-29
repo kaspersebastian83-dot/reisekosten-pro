@@ -43,7 +43,7 @@ const download=async(page,name)=>{const pending=page.waitForEvent('download');aw
 const header='Abfahrt_datum;Abfahrt_uhrzeit;Ankunft_datum;Ankunft_uhrzeit;Betrieb_km;Arbeitsweg_km;Privat_km;Start Adresse;End Adresse;Anlass der Fahrt';
 const csv=[header,'09.03.2026;08:30;09.03.2026;09:00;12,5;0;0;Start;Testziel;Testtermin','09.03.2026;17:00;09.03.2026;17:30;25,75;0;0;Testziel;Start;Testtermin','09.03.2026;08:30;09.03.2026;09:00;12,5;0;0;Start;Testziel;Testtermin','09.03.2026;07:00;09.03.2026;07:30;0;10;0;Start;Büro;Arbeitsweg','09.03.2026;06:00;09.03.2026;06:30;0;0;5;Start;Privat;Privat','31.02.2026;08:00;31.02.2026;17:00;10;0;0;Start;Ziel;Termin'].join('\n');
 const review=async(page, text=csv)=>{if(await page.getByRole('button',{name:'Import abbrechen',exact:true}).isVisible())await page.getByRole('button',{name:'Import abbrechen',exact:true}).click();await nav(page,'Monatsübersicht');await nav(page,'Fahrten importieren');await page.locator('input[type=file]').setInputFiles({name:'synthetic-review.csv',mimeType:'text/csv',buffer:Buffer.from(text)});await page.getByRole('button',{name:'Weiter',exact:true}).click();await page.getByRole('button',{name:'Weiter',exact:true}).click();await page.getByRole('heading',{name:/Datenzeilen/}).waitFor();};
-const confirm=page=>page.getByRole('button',{name:/^\d+ Fahrten importieren$/});
+const confirm=page=>page.getByRole('button',{name:/^\d+ Fahrt(en)? importieren$/});
 const {context,page}=await open();
 try {
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -55,7 +55,7 @@ try {
     assert.equal(await page.locator('.import-review input:disabled').count(),4);
     await page.getByLabel('Status filtern').selectOption('invalid');assert.match(await page.locator('.import-review tbody').innerText(),/7\s+31.02.2026/);
     await page.getByLabel('Status filtern').selectOption('all');
-    await page.getByLabel('Zeile 2 übernehmen').uncheck();assert.equal(await confirm(page).innerText(),'1 Fahrten importieren');
+    await page.getByLabel('Zeile 2 übernehmen').uncheck();assert.equal(await confirm(page).innerText(),'1 Fahrt importieren');
     await page.getByRole('button',{name:'Auswahl aufheben',exact:true}).click();assert.equal(await confirm(page).isDisabled(),true);
     await page.getByRole('button',{name:'Alle bereiten auswählen',exact:true}).click();
     await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(150);await page.screenshot({path:path.join(output,'import-review-desktop.png'),fullPage:true});
@@ -75,7 +75,7 @@ try {
     await page.getByRole('button',{name:'Import abbrechen',exact:true}).click();
     // Same isolated test database; remove one synthetic record before making a new review.
     await page.evaluate(()=>new Promise(resolve=>{const r=indexedDB.open('reisekosten-pro',1);r.onsuccess=()=>{const tx=r.result.transaction('state','readwrite'),store=tx.objectStore('state');const q=store.get('main');q.onsuccess=()=>{const s=q.result;window.savedTrip=s.trips.pop();store.put(s,'main');};tx.oncomplete=()=>{r.result.close();resolve();};};}));
-    await page.reload();await page.getByRole('heading',{name:'Monatsübersicht',exact:true}).waitFor();await review(page);assert.equal(await confirm(page).innerText(),'1 Fahrten importieren');
+    await page.reload();await page.getByRole('heading',{name:'Monatsübersicht',exact:true}).waitFor();await review(page);assert.equal(await confirm(page).innerText(),'1 Fahrt importieren');
     await page.evaluate(()=>new Promise(resolve=>{const r=indexedDB.open('reisekosten-pro',1);r.onsuccess=()=>{const tx=r.result.transaction('state','readwrite'),store=tx.objectStore('state');const q=store.get('main');q.onsuccess=()=>{const s=q.result;const trip=structuredClone(s.trips[0]);trip.id='concurrent';trip.startTime='17:00';trip.endTime='17:30';trip.startPlace='Testziel';trip.destination='Start';trip.businessKm=25.75;s.trips.push(trip);s.settings.company='Concurrent synthetic setting';store.put(s,'main');};tx.oncomplete=()=>{r.result.close();resolve();};};}));
     await confirm(page).click();await page.getByRole('heading',{name:'Import abgeschlossen'}).waitFor();
     const saved=await state(page);assert.equal(saved.trips.length,2);assert.equal(saved.settings.company,'Concurrent synthetic setting');

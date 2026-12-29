@@ -11,7 +11,7 @@ import {
 } from "../lib/importer";
 
 import { usePendingWork } from "../lib/pending-work";
-import { type Tab, dateDe, uid } from "./shared";
+import { type Tab, anzahl, dateDe, uid } from "./shared";
 
 export function ImportWizard({
   state,
@@ -89,7 +89,7 @@ export function ImportWizard({
     if (p) {
       setMapping(p.mapping);
       setProfileName(p.name);
-    }
+    } else setMapping(suggestMapping(headers));
   };
   const doImport = async () => {
     if (submitting.current || !selectedTrips.length) return;
@@ -98,7 +98,7 @@ export function ImportWizard({
       const committed = await confirmImport(selectedTrips, { id: uid(), name: profileName, mapping,
         createdAt: new Date().toISOString() }, format === "vimcar");
       setResult({ ...converted, trips: committed.trips, duplicates: converted.duplicates + committed.duplicates });
-      setStep(5); notify(`${committed.trips.length} Fahrten importiert`);
+      setStep(5); notify(`${anzahl(committed.trips.length, "Fahrt", "Fahrten")} importiert`);
     } catch (error) {
       setError(`Import nicht gespeichert. Es wurden keine Teilmengen übernommen. ${error instanceof Error ? error.message : "Bitte erneut versuchen."}`);
     } finally { submitting.current = false; setSaving(false); }
@@ -129,7 +129,7 @@ export function ImportWizard({
               <input
                 type="file"
                 accept=".xlsx,.csv,.pdf"
-                onChange={(e) => choose(e.target.files?.[0])}
+                onChange={(e) => { void choose(e.target.files?.[0]); e.target.value = ""; }}
               />
             </label>
             {reading && <p role="status">Datei wird lokal gelesen …</p>}
@@ -183,7 +183,7 @@ export function ImportWizard({
               <FileSpreadsheet />
               <div>
                 <b>
-                  {rows.length} Datenzeilen · {headers.length} Spalten
+                  {anzahl(rows.length, "Datenzeile", "Datenzeilen")} · {headers.length} Spalten
                 </b>
                 {format === "vimcar" && (
                   <p>
@@ -204,7 +204,7 @@ export function ImportWizard({
           <div className="wizard-body">
             <p className="eyebrow">Spaltenzuordnung kontrollieren</p>
             <h2>
-              {Object.keys(mapping).length} von {canonicalFields.length} Feldern
+              {Object.values(mapping).filter(Boolean).length} von {canonicalFields.length} Feldern
               erkannt
             </h2>
             <div className="mapping-grid">
@@ -251,7 +251,7 @@ export function ImportWizard({
         {step === 4 && (
           <div className="wizard-body">
             <p className="eyebrow">Import prüfen · {file?.name}</p>
-            <h2>{rows.length} Datenzeilen · {selectedTrips.length} ausgewählt</h2>
+            <h2>{anzahl(rows.length, "Datenzeile", "Datenzeilen")} · {selectedTrips.length} ausgewählt</h2>
             <div className="result-grid review-counts">
               <div><b>{eligible.length}</b><span>Bereit</span></div>
               <div><b>{converted.duplicates}</b><span>Duplikate</span></div>
@@ -268,8 +268,8 @@ export function ImportWizard({
                 <option value="all">Alle Zeilen</option><option value="ready">Bereit</option><option value="duplicate">Duplikate</option>
                 <option value="excluded">Ausgeschlossen</option><option value="invalid">Ungültig</option><option value="warning">Prüfhinweise</option>
               </select></label>
-              <button disabled={saving} onClick={() => setSelected(new Set(eligible.map((row) => row.index)))}>Alle bereiten auswählen</button>
-              <button disabled={saving} onClick={() => setSelected(new Set())}>Auswahl aufheben</button>
+              <button className="ghost" disabled={saving} onClick={() => setSelected(new Set(eligible.map((row) => row.index)))}>Alle bereiten auswählen</button>
+              <button className="ghost" disabled={saving} onClick={() => setSelected(new Set())}>Auswahl aufheben</button>
             </div>
             <div className="table-wrap import-review"><table><thead><tr><th>Übernehmen</th><th>Quellzeile</th><th>Datum / Zeit</th><th>Fahrt / km</th><th>Status / Erklärung</th></tr></thead><tbody>
               {converted.review.filter((row) => filter === "all" || row.status === filter || filter === "warning" && row.trip?.warnings.length).map((row) => <tr key={row.index}>
@@ -313,10 +313,10 @@ export function ImportWizard({
               </div>
             </div>
             <div className="wizard-nav">
-              <button disabled={saving} onClick={() => setStep(3)}>Zurück zur Zuordnung</button>
-              <button disabled={saving} onClick={cancel}>Import abbrechen</button>
+              <button className="ghost" disabled={saving} onClick={() => setStep(3)}>Zurück zur Zuordnung</button>
+              <button className="ghost" disabled={saving} onClick={cancel}>Import abbrechen</button>
               <button className="primary" disabled={saving || !selectedTrips.length} onClick={() => void doImport()}>
-                {saving ? "Wird gespeichert …" : `${selectedTrips.length} Fahrten importieren`}
+                {saving ? "Wird gespeichert …" : `${anzahl(selectedTrips.length, "Fahrt", "Fahrten")} importieren`}
               </button>
             </div>
           </div>
@@ -328,7 +328,7 @@ export function ImportWizard({
             </div>
             <h2>Import abgeschlossen</h2>
             <p>
-              {result?.trips.length || 0} Fahrten wurden übernommen.
+              {result?.trips.length === 1 ? "1 Fahrt wurde" : `${result?.trips.length || 0} Fahrten wurden`} übernommen.
             </p>
             <div className="result-grid">
               <div>
