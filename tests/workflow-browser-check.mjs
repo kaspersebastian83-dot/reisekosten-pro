@@ -168,7 +168,7 @@ try {
         await nav(page,'Fahrten importieren');
         await page.locator('input[type=file]').setInputFiles({name:'synthetic-import.csv',mimeType:'text/csv',buffer:Buffer.from(vimcar)});
         await page.getByRole('button',{name:'Weiter',exact:true}).click();await page.getByRole('button',{name:'Weiter',exact:true}).click();
-        await page.getByRole('button',{name:'1 Fahrten importieren',exact:true}).click();await page.getByRole('heading',{name:'Import abgeschlossen'}).waitFor();
+        await page.getByRole('button',{name:'1 Fahrt importieren',exact:true}).click();await page.getByRole('heading',{name:'Import abgeschlossen'}).waitFor();
         const after=await waitState(page,s=>s?.trips.length===2);
         assert.deepEqual(after.trips[0],before.trips[0]);assert.deepEqual(after.expenses,before.expenses);assert.deepEqual(after.statements,before.statements);
         await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await page.getByRole('heading',{name:'Monatsübersicht',exact:true}).waitFor();

@@ -180,9 +180,13 @@ export async function parseImportFile(file: File): Promise<{
     );
   const { default: ExcelJS } = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(
-    new Uint8Array(await file.arrayBuffer()) as unknown as import("exceljs").Buffer,
-  );
+  try {
+    await workbook.xlsx.load(
+      new Uint8Array(await file.arrayBuffer()) as unknown as import("exceljs").Buffer,
+    );
+  } catch {
+    throw new Error("Die Excel-Datei konnte nicht gelesen werden. Bitte in Excel öffnen, als „Excel-Arbeitsmappe (.xlsx)“ neu speichern (ohne Kennwort) und erneut wählen – oder als CSV exportieren.");
+  }
   const sheets: Record<string, Record<string, unknown>[]> = {};
   const rowNumbers: Record<string, number[]> = {};
   workbook.eachSheet((worksheet) => {

@@ -120,7 +120,7 @@ function render(data: StatementData, state: AppState, number: string, context: S
   if (context?.correction) paragraph(correctionExportNotice, 9, navy);
   const missing = entries.filter(entry => !entry.expense.receipt).length;
   const separate = entries.filter(entry => entry.expense.receipt && plans.get(entry.number)?.type === 'text').length;
-  paragraph(`${orderedTrips.length} Reisen · ${entries.length} Kostenpositionen · ${entries.length - missing} Belegdateien. Reisen, Tagespauschalen, Ausgaben und Belegverzeichnis folgen auf eigenen Seiten.`);
+  paragraph(`${orderedTrips.length} ${orderedTrips.length === 1 ? 'Reise' : 'Reisen'} · ${entries.length} ${entries.length === 1 ? 'Kostenposition' : 'Kostenpositionen'} · ${entries.length - missing} ${entries.length - missing === 1 ? 'Belegdatei' : 'Belegdateien'}. Reisen, Tagespauschalen, Ausgaben und Belegverzeichnis folgen auf eigenen Seiten.`);
   if (missing || separate) paragraph(`Für die vollständige Abgabe ergänzen: ${missing} fehlende Belegdatei(en), ${separate} separat beizufügende Originaldatei(en). Die betroffenen Belegnummern stehen im Verzeichnis.`, 9, [143, 70, 24]);
   if (!entries.length && data.rows.some(row => row.fuel || row.accommodation || row.other)) paragraph('Historische Einzelangaben und Belege fehlen im gespeicherten Stand. Die gespeicherten Tagesbeträge sind weiterhin aufgeführt; aktuelle Dateien wurden nicht ergänzt.', 9, [143, 70, 24]);
   room(25); y += 6; paragraph('Ort / Datum: ____________________     Reisende Person: ____________________', 8);

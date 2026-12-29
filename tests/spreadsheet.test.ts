@@ -28,4 +28,8 @@ describe("sicherer XLSX-Import", () => {
       },
     ]);
   });
+  it("meldet eine defekte Excel-Datei auf Deutsch", async () => {
+    const defekt = new File(["kaputt"], "Fahrten.xlsx");
+    await expect(parseImportFile(defekt)).rejects.toThrow(/Excel-Datei konnte nicht gelesen werden/);
+  });
 });

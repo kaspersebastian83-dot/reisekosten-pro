@@ -22,6 +22,8 @@ export const euro = (n: number) =>
 export const duration = (m: number) =>
   `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")} Std.`;
 export const dateDe = (d: string) => (d ? d.split("-").reverse().join(".") : "–");
+/** „1 Reise“, „2 Reisen“. */
+export const anzahl = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
 export const uid = () =>
   typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
@@ -134,7 +136,7 @@ export function Modal({
       >
         <header>
           <h2>{title}</h2>
-          <button className="icon" onClick={close}>
+          <button className="icon" aria-label="Schließen" onClick={close}>
             <X />
           </button>
         </header>

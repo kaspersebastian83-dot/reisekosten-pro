@@ -6,6 +6,7 @@ import { latestStatement, monthLabel, monthOverview } from '../lib/month-navigat
 import { round2 } from '../lib/calculations';
 import { isClosedStatement, type StatementComparison } from '../lib/statement-comparison';
 import { closingPreview, groupClosingIssues } from '../lib/statement-closing';
+import { anzahl } from './shared';
 
 const euro = (value: number) => value.toLocaleString('de-DE', {style:'currency', currency:'EUR'});
 export function MonthWorkspace({state, month, statement, startEntry, openCapture, openStatement, checks, comparison, changes, timeline, openImport, inboxCount = 0, startInbox}: {
@@ -34,7 +35,7 @@ export function MonthWorkspace({state, month, statement, startEntry, openCapture
     <h3>Abschluss</h3>
     <ol className="workspace-steps" aria-label="Weg zum Abschluss">
       <li className={step > 1 ? 'done' : 'current'}><b>Erfassen</b><small>{captured ? `${innendienst && !trips ? '' : `${trips} ${trips === 1 ? 'Reise' : 'Reisen'}, `}${expenses} ${expenses === 1 ? 'Kostenposition' : 'Kostenpositionen'}` : 'Noch nichts erfasst'}</small></li>
-      <li className={closed ? 'done' : step === 2 ? 'current blocked' : step === 3 ? 'done' : ''}><b>Prüfen</b><small>{!captured ? '–' : closed ? 'Geprüft' : preview.errors.length ? `${preview.errors.length} Fehler vor dem Abschluss beheben` : preview.warnings.length ? `${preview.warnings.length} Hinweise in ${groupClosingIssues(preview.warnings).length} Gruppen – blockieren nicht` : 'Keine bekannten Probleme'}</small></li>
+      <li className={closed ? 'done' : step === 2 ? 'current blocked' : step === 3 ? 'done' : ''}><b>Prüfen</b><small>{!captured ? '–' : closed ? 'Geprüft' : preview.errors.length ? `${preview.errors.length} Fehler vor dem Abschluss beheben` : preview.warnings.length ? preview.warnings.length === 1 ? '1 Hinweis – blockiert nicht' : `${preview.warnings.length} Hinweise in ${anzahl(groupClosingIssues(preview.warnings).length, 'Gruppe', 'Gruppen')} – blockieren nicht` : 'Keine bekannten Probleme'}</small></li>
       <li className={closed ? 'done' : step === 3 ? 'current' : ''}><b>Abschließen</b><small>{closed ? `Abgeschlossen · Version ${existing!.version}` : existing && !existing.locked ? `Entwurf Version ${existing.version} – Abschlussprüfung öffnen` : 'Entwurf erstellen, prüfen und verbindlich abschließen'}</small></li>
     </ol>
     <button className="primary" onClick={openStatement}>{existing ? existing.locked ? 'Abrechnung ansehen' : 'Abrechnung fortsetzen' : 'Spesenabrechnung erstellen'}</button>
