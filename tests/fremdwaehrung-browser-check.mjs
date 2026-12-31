@@ -8,7 +8,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 const server = http.createServer(async (req, res) => {
   try {
@@ -72,7 +72,7 @@ try {
     warten = 6000;
     await editor.getByLabel('Datum', { exact: true }).fill('2026-03-07');
     await editor.getByRole('button', { name: 'Speichern & fertig', exact: true }).click();
-    await page.locator('.toast', { hasText: 'Bitte den Kurs für USD angeben' }).waitFor();
+    await editor.locator('.form-problem', { hasText: 'Bitte den Kurs für USD angeben' }).waitFor();
     await editor.getByText('EZB-Referenzkurs 06.03.2026').waitFor();
     // Kartenbetrag während einer laufenden Abfrage: die Abfrage überschreibt ihn nicht (Codex-Hinweis)
     await editor.getByLabel('Datum', { exact: true }).fill('2026-03-08');
@@ -92,7 +92,7 @@ try {
     await editor.getByLabel('Währung', { exact: true }).selectOption('CHF');
     await editor.getByText('Kurs konnte nicht geladen werden', { exact: false }).waitFor({ timeout: 25000 });
     await editor.getByRole('button', { name: 'Speichern & fertig', exact: true }).click();
-    await page.locator('.toast', { hasText: 'Bitte den Kurs für CHF angeben' }).waitFor();
+    await editor.locator('.form-problem', { hasText: 'Bitte den Kurs für CHF angeben' }).waitFor();
     assert.deepEqual(errors, []);
     console.log(`PASS ${viewport.width}: Kurs aus der Kartenabrechnung, ohne Kurs kein Speichern, offline verständliche Meldung`);
     await context.close();

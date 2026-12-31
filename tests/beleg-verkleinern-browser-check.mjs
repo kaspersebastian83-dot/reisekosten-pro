@@ -8,7 +8,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { databases, storedState } from './helpers/browser-state.mjs';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = path.resolve('dist');
 let ocrHaengt = false;   // true: Anfragen an ./tesseract/ bleiben ohne Antwort (Texterkennung lädt nie fertig)

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { handleShim } from './helpers/folder-harness.mjs';
 import { databases, storedState } from './helpers/browser-state.mjs';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 const server = http.createServer(async (req, res) => {
   try {

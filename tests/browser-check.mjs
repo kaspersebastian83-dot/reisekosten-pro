@@ -9,7 +9,7 @@ import path from 'node:path';
 import { closeStatementInBrowser } from './close-statement-browser.mjs';
 import { databases, storedState } from './helpers/browser-state.mjs';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium } = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 let legacyMode = false;
 const legacyWorker = `const CACHE="reisekosten-pro-v1.6.0";self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(["./"])));self.skipWaiting();});self.addEventListener("activate",e=>e.waitUntil(self.clients.claim()));self.addEventListener("fetch",e=>{if(e.request.method==="GET")e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)));});`;

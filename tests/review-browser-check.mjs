@@ -7,7 +7,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { databases, storedState } from './helpers/browser-state.mjs';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium } = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 let legacyMode = false;
 let workerRevision = 0;

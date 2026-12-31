@@ -3201,3 +3201,29 @@ button.quality:focus-visible { outline: 3px solid var(--green); outline-offset: 
 .statement-fold > summary small { color: var(--green); font-weight: 700; font-size: 13px; white-space: nowrap; }
 .statement-fold[open] > summary { margin-bottom: 14px; }
 .statement-fold > * + * { margin-top: 14px; }
+
+/* ---------- Ab 1.22.0: Rückfrage, Grund am Speichern-Knopf, markiertes Feld, Meldung über der Knopfleiste ---------- */
+.rueckfrage { position: fixed; inset: 0; z-index: 220; display: grid; place-items: center; padding: 20px; background: rgba(9, 24, 18, 0.45); }
+.rueckfrage > div { width: min(420px, 100%); padding: 20px; border-radius: 16px; background: var(--white); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); }
+.rueckfrage h2 { margin: 0; font-size: 18px; }
+.rueckfrage p { margin: 8px 0 18px; font-size: 15px; line-height: 1.45; }
+.rueckfrage footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.rueckfrage footer button { min-height: 46px; justify-content: center; }
+.form-problem { display: flex; align-items: center; gap: 9px; flex: 1 1 100%; margin: 0; padding: 10px 12px; border: 1px solid #f0d49c; border-radius: 10px; background: var(--yellow-bg); color: #5d3d07; font-size: 14px; font-weight: 700; line-height: 1.35; }
+.form-problem svg { flex: none; }
+.form-problem.nur-schmal { display: none; }
+@media (max-width: 900px) { .form-problem.nur-schmal { display: flex; } }
+input[aria-invalid="true"] { border-color: var(--red); background: #fff5f4; box-shadow: 0 0 0 1px var(--red); }
+/* Reise: Hier wird beim Tippen laufend geprüft – das Feld, in dem gerade getippt wird, bleibt ruhig. */
+.trip-fields input[aria-invalid="true"]:focus { border-color: #3f7cc0; background: white; box-shadow: 0 0 0 3px rgba(55, 128, 100, 0.12); }
+.toast.fehler { background: #fff4d6; color: #5d3d07; border: 1px solid #f0d49c; font-weight: 700; }
+.toast svg { flex: none; }
+.sticky-save { gap: 10px; }
+@media (max-width: 760px) {
+  .toast { left: 12px; right: 12px; }
+  .rueckfrage footer button { flex: 1 1 auto; font-size: 15px; }
+  /* Einstellungen: Spalte so breit wie der Bildschirm, Leiste ohne durchscheinende Felder. */
+  .settings-layout { grid-template-columns: minmax(0, 1fr); }
+  .sticky-save { bottom: 0; margin: 0 -12px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--white); border-top: 1px solid var(--line); }
+  .sticky-save button { flex: 1 1 0; justify-content: center; }
+}

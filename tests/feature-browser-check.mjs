@@ -10,7 +10,7 @@ import { closeStatementInBrowser } from './close-statement-browser.mjs';
 import { databases, storedState } from './helpers/browser-state.mjs';
 const require = createRequire(import.meta.url);
 const appVersion = JSON.parse((await import('node:fs')).readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version.replaceAll('.', '\\.');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const { chromium } = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 let legacyMode = false;
 let workerRevision = 0;

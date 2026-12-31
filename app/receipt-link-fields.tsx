@@ -18,12 +18,14 @@ export function PaymentSelect({ value, onChange }: { value: PaymentType; onChang
   </select></label>;
 }
 
-export function ReceiptLinkFields({ value, onChange, trips, travelLabel = 'Passende Reise', compact = false, innendienst = false }: {
+export function ReceiptLinkFields({ value, onChange, trips, travelLabel = 'Passende Reise', compact = false, innendienst = false, falsch }: {
   value: LinkingInput; onChange: (patch: Partial<LinkingInput>) => void; trips: Trip[]; travelLabel?: string;
   /** Kostenfenster: feste Erläuterungen aufklappbar, Hotelangaben in einer Zeile. Warnungen bleiben sichtbar. */
   compact?: boolean;
   /** Innendienst: keine Reisezuordnung, Projekt freiwillig. */
   innendienst?: boolean;
+  /** Feld, das das Speichern aufhält (wird markiert). */
+  falsch?: string;
 }) {
   const id = useId();
   const projects = [...new Map(trips.filter(t => projectNumber(t.order)).map(t => [projectNumber(t.order), t.order])).values()];
@@ -42,12 +44,12 @@ export function ReceiptLinkFields({ value, onChange, trips, travelLabel = 'Passe
         <input type="checkbox" checked={!!value.noTrip} onChange={e => onChange(e.target.checked ? {noTrip:true, tripId:undefined, projectNumber:undefined} : {noTrip:undefined})} />
         Gehört zu keiner Reise und keinem Projekt (z. B. Büromaterial)
       </label>}
-      {!(value.noTrip && !innendienst && !value.tripId) && <label className="wide">Projekt<input aria-label="Projekt" list={id} placeholder="26.0123 Musterstadt (optional)" value={value.projectNumber || ''} onChange={e => onChange({projectNumber:e.target.value})} />
+      {!(value.noTrip && !innendienst && !value.tripId) && <label className="wide">Projekt<input aria-label="Projekt" aria-invalid={falsch === "projectNumber" || undefined} list={id} placeholder="26.0123 Musterstadt (optional)" value={value.projectNumber || ''} onChange={e => onChange({projectNumber:e.target.value})} />
         <datalist id={id}>{projects.map(p => <option key={p} value={p} />)}</datalist>
       </label>}
       {hotel && <>
-        <label>Übernachtungsbeginn<input type="date" value={value.stayStart || ''} onChange={e => onChange({stayStart:e.target.value})} /></label>
-        <label>Übernachtungsende<input type="date" value={value.stayEnd || ''} onChange={e => onChange({stayEnd:e.target.value})} /></label>
+        <label>Übernachtungsbeginn<input type="date" aria-invalid={falsch === "stay" || undefined} value={value.stayStart || ''} onChange={e => onChange({stayStart:e.target.value})} /></label>
+        <label>Übernachtungsende<input type="date" aria-invalid={falsch === "stay" || undefined} value={value.stayEnd || ''} onChange={e => onChange({stayEnd:e.target.value})} /></label>
         <label className={compact ? undefined : 'wide'}>Frühstück enthalten<select aria-label="Frühstück enthalten" value={value.breakfastIncluded || 'unknown'} onChange={e => onChange({breakfastIncluded:e.target.value as LinkingInput['breakfastIncluded']})}>
           <option value="unknown">Unbekannt</option><option value="yes">Ja</option><option value="no">Nein</option>
         </select></label>

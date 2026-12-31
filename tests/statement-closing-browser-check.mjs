@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = path.resolve('dist');
 const server = http.createServer(async (req,res) => {
@@ -95,7 +95,7 @@ try {
         assert.deepEqual(saved.statements[0],{...before,status:'freigegeben',locked:true});assert.match(await page.locator('.year-month.selected').getAttribute('class'),/month-closed/);
         assert.equal((await download(page,'PDF')).bytes.subarray(0,4).toString(),'%PDF');assert.equal((await download(page,'Excel')).bytes.subarray(0,2).toString(),'PK');
         assert.deepEqual((await state(page)).statements,saved.statements);
-        await page.getByLabel('Abrechnungsstatus',{exact:true}).selectOption('ausgezahlt');frozen=(await waitState(page,s=>s?.statements[0].status==='ausgezahlt')).statements[0];
+        await page.getByLabel('Abrechnungsstatus',{exact:true}).selectOption('ausgezahlt');await page.getByRole('alertdialog').getByRole('button',{name:'Als ausgezahlt markieren',exact:true}).click();frozen=(await waitState(page,s=>s?.statements[0].status==='ausgezahlt')).statements[0];
         assert.ok(!(await page.getByLabel('Abrechnungsstatus',{exact:true}).locator('option').allTextContents()).includes('freigegeben'));
       });
       await check(`${engine} ${viewport.width}: equal totals with changed cost details make a draft stale without overwriting it`,async()=>{

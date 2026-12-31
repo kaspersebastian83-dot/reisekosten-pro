@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { zahlAusEingabe } from '../lib/number-input';
 import { CURRENCIES, currencyLabel, ecbRate, euroAmount, roundRate } from '../lib/exchange-rates';
 
 export interface CurrencyValue { currency: string; exchangeRate: number; exchangeRateSource?: string; gross: number; date: string }
@@ -6,13 +7,15 @@ type Patch = { currency: string; exchangeRate: number; exchangeRateSource?: stri
 
 const fmtEuro = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const fmtRate = (n: number) => n ? n.toLocaleString('de-DE', { maximumFractionDigits: 6 }) : '';
-const parse = (text: string) => { const n = Number(text.replace(/\s/g, '').replace(/\.(?=\d{3}\b)/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
+const positiv = (n: number | undefined) => n && n > 0 ? n : null;
+/** Kurs: Punkt ohne Komma ist ein Dezimalpunkt – „1.085“ heißt 1,085, nicht 1085. */
+const kursAusText = (text: string) => positiv(Number(text.replace(/\s/g, '').replace(/^([^,]*),/, (_, ganz: string) => `${ganz.replace(/\./g, '')}.`)));
 
 /**
  * Währung eines Belegs. Bei Fremdwährung: Kurs (EUR je 1 Einheit) – automatisch der EZB-Referenzkurs zum Belegdatum,
  * überschreibbar mit dem Kurs oder dem Euro-Betrag der Kartenabrechnung. Kurs und Quelle werden gespeichert.
  */
-export function CurrencyFields({ value, onChange }: { value: CurrencyValue; onChange: (patch: Patch) => void }) {
+export function CurrencyFields({ value, onChange, kursFehlt }: { value: CurrencyValue; onChange: (patch: Patch) => void; kursFehlt?: boolean }) {
   const { currency, exchangeRate, exchangeRateSource, gross, date } = value;
   const foreign = currency !== 'EUR';
   const [rateText, setRateText] = useState(fmtRate(exchangeRate));
@@ -67,14 +70,14 @@ export function CurrencyFields({ value, onChange }: { value: CurrencyValue; onCh
       <div className="currency-row">
         <label>
           Kurs: 1 {currency} =
-          <span className="currency-input"><input inputMode="decimal" aria-label={`Euro je 1 ${currency}`} value={rateText}
-            onChange={(e) => { setRateText(e.target.value); const n = parse(e.target.value); if (n) { cancel(); onChange({ currency, exchangeRate: roundRate(n), exchangeRateSource: 'selbst eingetragen' }); } }} /> €</span>
+          <span className="currency-input"><input inputMode="decimal" aria-label={`Euro je 1 ${currency}`} aria-invalid={kursFehlt} value={rateText}
+            onChange={(e) => { setRateText(e.target.value); const n = kursAusText(e.target.value); if (n) { cancel(); onChange({ currency, exchangeRate: roundRate(n), exchangeRateSource: 'selbst eingetragen' }); } }} /> €</span>
         </label>
         <button type="button" className="ghost" disabled={loading || !date} onClick={() => void fetchRate()}>EZB-Kurs holen</button>
         <label>
           Laut Kartenabrechnung abgebucht (€)
           <input inputMode="decimal" aria-label="Euro-Betrag laut Kartenabrechnung" value={cardText} placeholder="freiwillig"
-            onChange={(e) => { setCardText(e.target.value); const n = parse(e.target.value); if (n && gross > 0) { cancel(); onChange({ currency, exchangeRate: roundRate(n / gross), exchangeRateSource: 'Kartenabrechnung' }); } }} />
+            onChange={(e) => { setCardText(e.target.value); const n = positiv(zahlAusEingabe(e.target.value)); if (n && gross > 0) { cancel(); onChange({ currency, exchangeRate: roundRate(n / gross), exchangeRateSource: 'Kartenabrechnung' }); } }} />
         </label>
       </div>
       <p className="currency-result" role="status">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, MessageSquare, Camera, Check, CircleGauge, Menu, Plus, ShieldCheck, Undo2, X } from "lucide-react";
+import { ArrowLeft, BookOpen, MessageSquare, Camera, CircleGauge, Menu, Plus, ShieldCheck, X } from "lucide-react";
 import type { AppState, Expense, Trip } from "../lib/types";
 import { emptyState } from "../lib/config";
 import { loadState, loadStateForApp, saveState, commitTripImport } from "../lib/storage";
@@ -31,9 +31,11 @@ import { ImportWizard } from "./import-wizard";
 import { ReceiptCapture } from "./receipt-capture";
 import { Reports } from "./reports";
 import { SettingsPanel } from "./settings-panel";
-import { type Tab, blankExpense, blankTrip, tabs, uid } from "./shared";
+import { type Notify, type Tab, blankExpense, blankTrip, tabs, uid } from "./shared";
 import { Statements } from "./statements";
+import { Toast } from "./toast";
 import { Trips } from "./trips";
+import { zweitenKlickAbfangen } from "../lib/second-click";
 
 export default function Home() {
   const [state, setState] = useState<AppState>(structuredClone(emptyState));
@@ -140,6 +142,8 @@ export default function Home() {
   const [month, setMonth] = useState(() => previousCalendarMonth());
   const [sidebar, setSidebar] = useState(false);
   const [toast, setToast] = useState("");
+  const [toastFehler, setToastFehler] = useState(false);
+  useEffect(() => zweitenKlickAbfangen(), []);
   const [undoAction, setUndoAction] = useState<(() => void) | null>(null);
   const [editingExpenseId, setEditingExpenseId] = useState<string | null>(null);
   const [workspaceEntry, setWorkspaceEntry] = useState<{month: string} | null>(null);
@@ -157,7 +161,7 @@ export default function Home() {
   };
   const leaveForm = () => {
     if (!pendingWork.current.size) return true;
-    notify("Bitte offene Eingaben zuerst speichern oder im Formular ausdrücklich abbrechen.");
+    notify("Bitte offene Eingaben zuerst speichern, abbrechen oder verwerfen.", undefined, "fehler");
     return false;
   };
   const returnToWorkspace = () => {if (leaveForm()) finishWorkspaceEntry();};
@@ -226,16 +230,17 @@ export default function Home() {
       }
     });
   }, [state, ready, saveRetry]);
-  const notify = (message: string, undo?: () => void) => {
+  const notify: Notify = (message, undo, art) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     setToast(message);
+    setToastFehler(art === "fehler");
     setUndoAction(() => undo || null);
     toastTimer.current = setTimeout(
       () => {
         setToast("");
         setUndoAction(null);
       },
-      undo ? 7000 : 3500,
+      undo || art ? 7000 : 3500,
     );
   };
   const folder = useFolderStorage({
@@ -247,7 +252,7 @@ export default function Home() {
       await saveState(next, lastSaved.current!);
       lastSaved.current = next; stateRef.current = next; setState(next);
     }, []),
-    notify: useCallback((text: string) => notifyRef.current(text), []),
+    notify: useCallback<Notify>((...args) => notifyRef.current(...args), []),
   });
   const notifyRef = useRef(notify); notifyRef.current = notify;
   const exportShare = useExportShare(notify);
@@ -367,7 +372,7 @@ export default function Home() {
         <UpdateNotice canUpdate={canUpdate} prepare={setUpdatePreparing} />
         {saveError && <div className="error-box" role="alert">
           <p>{saveError}</p>
-          <button onClick={() => void exportBackup(state, { download: true }).catch((error) => notify(error instanceof MissingReceiptImageError ? error.message : "JSON-Sicherung konnte nicht erstellt werden."))}>JSON-Sicherung herunterladen</button>
+          <button onClick={() => void exportBackup(state, { download: true }).catch((error) => notify(error instanceof MissingReceiptImageError ? error.message : "JSON-Sicherung konnte nicht erstellt werden.", undefined, "fehler"))}>JSON-Sicherung herunterladen</button>
           <button onClick={() => setSaveRetry((n) => n + 1)}>Speichern erneut versuchen</button>
         </div>}
         {/* Der Hinweis gilt dem persönlichen SpesenKit-Ordner – in der Bürokasse hat sie ihre eigene Sicherung. */}
@@ -490,21 +495,7 @@ export default function Home() {
       )}
       <ExportReadySheet share={exportShare} />
       {toast && (
-        <div className="toast">
-          <Check size={18} />
-          <span>{toast}</span>
-          {undoAction && (
-            <button
-              onClick={() => {
-                undoAction();
-                setUndoAction(null);
-                setToast("Rückgängig gemacht");
-              }}
-            >
-              <Undo2 size={15} /> Rückgängig
-            </button>
-          )}
-        </div>
+        <Toast text={toast} fehler={toastFehler} undo={undoAction ? () => { undoAction(); setUndoAction(null); setToast("Rückgängig gemacht"); } : undefined} />
       )}
     </div>
     <FolderConflictDialog folder={folder} />

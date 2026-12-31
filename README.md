@@ -3,7 +3,7 @@
 Dienstreisen · Spesen · Abrechnungen
 
 **App öffnen:** https://kaspersebastian83-dot.github.io/reisekosten-pro/ · Version
-1.21.3 (Release-Version aus [package.json](package.json), Änderungen in
+1.22.0 (Release-Version aus [package.json](package.json), Änderungen in
 [CHANGELOG.md](CHANGELOG.md)) · **Bedienung:** [STARTANLEITUNG.md](STARTANLEITUNG.md)
 
 Teil der Büro-App-Suite **Spektron** (Projektzentrale, LabelKit, FotoKit,
@@ -20,8 +20,11 @@ Vimcar- und andere Fahrtenbuch-Exporte direkt im Browser. Sie berechnet
 Verpflegungspauschalen, verwaltet Fahrzeuge,
 Kosten und Belege und erzeugt PDF-, Excel-, CSV- und ZIP-Exporte sowie eine Buchungsliste (CSV).
 
-## Aktueller Stand in Kürze (1.21.3)
+## Aktueller Stand in Kürze (1.22.0)
 
+- **1.22.0 – Feinschliff bei der Eingabe:** Beträge bleiben wie getippt („1.234,50“), das Mausrad ändert sie nicht; ✕ und der Klick
+  neben das Fenster fragen, bevor Eingaben oder ein Belegfoto verloren gehen; ein schneller zweiter Klick zählt nicht; Meldungen
+  stehen über den Speichern-Knöpfen; „ausgezahlt“ und „storniert“ fragen nach. Einzelheiten im [CHANGELOG](CHANGELOG.md).
 - **1.21.3 – Durchgeklickt (Sweep 29.12.2026):** Beleg lesen nimmt den Betrag statt der enthaltenen Steuer („inkl. 7 % MwSt 1,40“)
   und nur echte Rechnungsnummern; Wechsel des Steuersatzes rechnet Netto und Umsatzsteuer neu; Datum und Zahlen in der
   Änderungsliste nach dem Abschluss deutsch; Einzelheiten im [CHANGELOG](CHANGELOG.md).

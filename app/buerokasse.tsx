@@ -17,7 +17,7 @@ import { readAllDirections } from "../lib/device-settings";
 import { today } from "../lib/config";
 import type { DirHandleLike } from "../lib/folder-store";
 import type { Expense, Settings } from "../lib/types";
-import { anzahl } from "./shared";
+import { anzahl, useGeaendert, useVerwerfen, type Notify } from "./shared";
 
 /* ---------- Modus: Außendienst · Innendienst · Bürokasse ---------- */
 
@@ -74,13 +74,14 @@ type PickerWindow = Window & { showDirectoryPicker?: (options?: { mode?: "readwr
 const ordnerMoeglich = () => typeof window !== "undefined" && typeof (window as PickerWindow).showDirectoryPicker === "function";
 const tageSeit = (iso: string) => Math.floor((Date.now() - Date.parse(iso)) / 864e5);
 
-function Fenster({ titel, schliessen, children }: { titel: string; schliessen: () => void; children: React.ReactNode }) {
-  return <div className="modal-backdrop kasse-fenster" onMouseDown={(e) => { if (e.target === e.currentTarget) schliessen(); }}>
+function Fenster({ titel, schliessen, geaendert, foto, children }: { titel: string; schliessen: () => void; geaendert?: () => boolean; foto?: boolean; children: React.ReactNode }) {
+  const { versuchen, frage } = useVerwerfen(schliessen, geaendert, foto);
+  return <><div className="modal-backdrop kasse-fenster" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); versuchen(); } }}>
     <div className="modal" role="dialog" aria-label={titel}>
-      <header><h2>{titel}</h2><button className="icon" onClick={schliessen} aria-label="Schließen"><X /></button></header>
+      <header><h2>{titel}</h2><button className="icon" onClick={versuchen} aria-label="Schließen"><X /></button></header>
       <div className="modal-body">{children}</div>
     </div>
-  </div>;
+  </div>{frage}</>;
 }
 
 function BetragFeld({ label, wert, setWert, autoFocus }: { label: string; wert: string; setWert: (v: string) => void; autoFocus?: boolean }) {
@@ -101,7 +102,7 @@ const zaehlSumme = (anzahl: Record<string, number>) => Object.entries(anzahl).re
 
 export interface KostenUebernahme { kosten: Expense[]; uebernommen: (ids: string[]) => void }
 
-export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: string; notify: (text: string) => void; uebernahme?: KostenUebernahme }) {
+export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: string; notify: Notify; uebernahme?: KostenUebernahme }) {
   const [records, setRecords] = useState<KasseRecord[] | null>(null);
   const [meta, setMeta] = useState<KasseMeta>({});
   const [ladefehler, setLadefehler] = useState("");
@@ -121,7 +122,7 @@ export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: str
     if (busyRef.current) return false;
     busyRef.current = true; setBusy(true);
     try { const text = await aktion(); if (text) notify(text); return true; }
-    catch (error) { notify(fehlerText(error)); return false; }
+    catch (error) { notify(fehlerText(error), undefined, "fehler"); return false; }
     finally { busyRef.current = false; setBusy(false); }
   };
 
@@ -178,7 +179,7 @@ export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: str
   const ordnerVerbinden = () => ausfuehren(async () => {
     let gewaehlt: DirHandleLike;
     try { gewaehlt = await (window as PickerWindow).showDirectoryPicker!({ mode: "readwrite", id: "spesenkit-buerokasse" }); }
-    catch { return "Kein Ordner gewählt."; }
+    catch { throw new KassenFehler("Kein Ordner gewählt."); }
     const root = await kasseOrdner(gewaehlt);
     await metaSetzen("ordner", root);
     const gelesen = await ordnerLesen(root);
@@ -203,7 +204,7 @@ export function Buerokasse({ appVersion, notify, uebernahme }: { appVersion: str
     if (nav.canShare?.({ files: [file] }) && nav.share) {
       try { await nav.share({ files: [file], title: "Bürokasse-Sicherung" }); geteilt = true; }
       catch (error) {
-        if ((error as { name?: string })?.name === "AbortError") return "Nicht gesendet – die Sicherung wurde abgebrochen.";
+        if ((error as { name?: string })?.name === "AbortError") throw new KassenFehler("Nicht gesendet – die Sicherung wurde abgebrochen.");
         geteilt = false;
       }
     }
@@ -491,8 +492,9 @@ function BuchungFenster({ art, records, busy, schliessen, buchen }: {
       beleg: bild ? { fileId: bild.fileId, name: bild.name, type: bild.type, size: bild.size } : undefined,
     }, bild || undefined);
   };
+  const eingegeben = useGeaendert("buchung", { datum, betrag, kategorie, haendler, text, mwst, rechnungsnr, ohneBeleg, bild: bild?.fileId });
   const kategorien = ausgabe ? AUSGABE_KATEGORIEN : EINNAHME_KATEGORIEN;
-  return <Fenster titel={ausgabe ? "Ausgabe buchen" : "Einnahme buchen"} schliessen={schliessen}>
+  return <Fenster titel={ausgabe ? "Ausgabe buchen" : "Einnahme buchen"} schliessen={schliessen} geaendert={() => liest || eingegeben()} foto={!!bild}>
     <form className="kasse-formular" onSubmit={(e) => { e.preventDefault(); absenden(); }}>
       {bild ? <div className="kasse-foto">
         {bild.type.startsWith("image/") && !/heic/i.test(bild.type) ? <img src={bild.dataUrl} alt="Belegfoto" /> : <p>{bild.name}</p>}
@@ -517,7 +519,7 @@ function BuchungFenster({ art, records, busy, schliessen, buchen }: {
         <label>MwSt<select value={mwst} onChange={(e) => setze("mwst", setMwst)(Number(e.target.value))}>{MWST_SAETZE.map((s) => <option key={s} value={s}>{s} %</option>)}</select></label>
         <label>Rechnungsnummer<input value={rechnungsnr} onChange={(e) => setze("rechnungsnr", setRechnungsnr)(e.target.value)} /></label>
       </details>}
-      <footer>
+      <footer data-einmal>
         <button type="button" className="ghost" onClick={schliessen}>Abbrechen</button>
         <button className="primary kasse-gross" disabled={busy || liest || cent === null || !cent || (ausgabe && !kategorie) || (ausgabe && !bild && !ohneBeleg)}>{ausgabe ? "Ausgabe buchen" : "Einnahme buchen"}</button>
       </footer>
@@ -538,14 +540,14 @@ function ZaehlFenster({ records, busy, abschlussMonat, schliessen, speichernZaeh
   const soll = kassenstand(records);
   const diff = ist === null ? 0 : ist - soll;
   const laufend = abschlussMonat && abschlussMonat === today().slice(0, 7);
-  return <Fenster titel={abschlussMonat ? `${monatName(abschlussMonat)} abschließen` : "Kasse zählen"} schliessen={schliessen}>
+  return <Fenster titel={abschlussMonat ? `${monatName(abschlussMonat)} abschließen` : "Kasse zählen"} schliessen={schliessen} geaendert={() => !!betrag.trim()}>
     <form className="kasse-formular" onSubmit={(e) => e.preventDefault()}>
       {abschlussMonat && <p className="muted">Zum Abschluss das Geld in der Kasse zählen. Danach kann in {monatName(abschlussMonat)} nichts mehr gebucht oder storniert werden.{laufend ? " Achtung: Der Monat läuft noch – spätere Belege dieses Monats können dann nicht mehr gebucht werden." : ""}</p>}
       <BetragFeld label="Gezählt" wert={betrag} setWert={setBetrag} autoFocus />
       <Zaehlhilfe anzahl={anzahl} setAnzahl={setAnzahl} />
       <p className="kasse-vergleich">Laut Kassenbuch: <b>{euroAusCent(soll)}</b>{ist !== null && <> · {diff === 0 ? <span className="ok">stimmt</span> : <span className="alarm">Differenz {diff > 0 ? "+" : "−"} {euroAusCent(Math.abs(diff))}</span>}</>}</p>
       {ist !== null && diff !== 0 && <p className="info-box yellow"><AlertTriangle size={18} /> Bitte zuerst nachzählen und prüfen, ob ein Beleg fehlt. Bleibt die Differenz, wird sie als „Kassendifferenz“ gebucht.</p>}
-      <footer>
+      <footer data-einmal>
         <button type="button" className="ghost" onClick={schliessen}>Abbrechen</button>
         {!abschlussMonat && <button className="primary kasse-gross" disabled={busy || ist === null} onClick={() => ist !== null && speichernZaehlung(ist, summe ? anzahl : undefined, diff !== 0)}>{diff ? "Speichern und Differenz buchen" : "Zählung speichern"}</button>}
         {abschlussMonat && <button className="primary kasse-gross" disabled={busy || ist === null} onClick={() => ist !== null && abschliessen(abschlussMonat, ist, summe ? anzahl : undefined)}>{diff ? "Differenz buchen und abschließen" : "Monat abschließen"}</button>}
@@ -564,7 +566,7 @@ function DetailFenster({ record: r, records, buchen, busy, beleg, schliessen, st
   const storniertDurch = records.find((x) => x.art === "storno" && x.bezug === r.id);
   const ziel = r.bezug ? records.find((x) => x.id === r.bezug) : undefined;
   const darf = buchen && (r.art === "einnahme" || r.art === "ausgabe") && !storniertDurch && !monatGeschlossen(records, r.datum.slice(0, 7));
-  return <Fenster titel={`${r.art === "anfangsbestand" ? "Anfangsbestand" : r.art === "storno" ? "Storno" : r.art === "einnahme" ? "Einnahme" : "Ausgabe"} ${r.nr}`} schliessen={schliessen}>
+  return <Fenster titel={`${r.art === "anfangsbestand" ? "Anfangsbestand" : r.art === "storno" ? "Storno" : r.art === "einnahme" ? "Einnahme" : "Ausgabe"} ${r.nr}`} schliessen={schliessen} geaendert={() => !!grund.trim()}>
     <dl className="kasse-detail">
       <div><dt>Betrag</dt><dd>{euroAusCent(r.cent || 0)}</dd></div>
       <div><dt>Datum</dt><dd>{datumDe(r.datum)}</dd></div>
@@ -591,7 +593,7 @@ function DetailFenster({ record: r, records, buchen, busy, beleg, schliessen, st
 function UebernahmeFenster({ kosten, busy, schliessen, uebernehmen }: { kosten: Expense[]; busy: boolean; schliessen: () => void; uebernehmen: (ids: string[]) => void }) {
   const [auswahl, setAuswahl] = useState<Set<string>>(() => new Set());
   const sortiert = useMemo(() => [...kosten].sort((a, b) => a.date.localeCompare(b.date)), [kosten]);
-  return <Fenster titel="Kosten in die Bürokasse übernehmen" schliessen={schliessen}>
+  return <Fenster titel="Kosten in die Bürokasse übernehmen" schliessen={schliessen} geaendert={() => !!auswahl.size}>
     <p className="muted">Kosten, die eigentlich aus der Bürokasse bezahlt wurden, werden als Ausgabe ins Kassenbuch übernommen (mit Belegbild). In deinen eigenen Spesen stehen sie danach als „Bürokasse“ – sie werden dir nicht erstattet.</p>
     <ul className="kasse-auswahl">{sortiert.map((e) => <li key={e.id}><label className="kasse-check">
       <input type="checkbox" checked={auswahl.has(e.id)} onChange={(ev) => { const next = new Set(auswahl); if (ev.target.checked) next.add(e.id); else next.delete(e.id); setAuswahl(next); }} />

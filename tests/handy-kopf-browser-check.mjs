@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 const server = http.createServer(async (req, res) => {
   try {
@@ -67,10 +67,10 @@ try {
         assert.deepEqual(rand, [780, 780, 0, width], `${knopf}: Speicherleiste bündig`);
         const brutto = page.locator('.modal').getByLabel(/^Brutto/);
         if (await brutto.count()) {
-          // Vorbelegte 0 wird beim Antippen markiert: die erste Ziffer ersetzt sie.
-          assert.equal(await brutto.inputValue(), '0');
+          // Ohne Betrag ist das Feld leer (vorher eine vorbelegte 0, die man erst löschen musste).
+          assert.equal(await brutto.inputValue(), '');
           await brutto.tap(); await page.waitForTimeout(150); await page.keyboard.type('5');
-          assert.equal(await brutto.inputValue(), '5', 'Brutto: 0 ersetzt, nicht „05“ oder „50“');
+          assert.equal(await brutto.inputValue(), '5', 'Brutto: nicht „05“ oder „50“');
           assert.equal(await brutto.getAttribute('inputmode'), 'decimal');
         }
         await page.locator('.modal').getByRole('button', { name: 'Abbrechen', exact: true }).click();

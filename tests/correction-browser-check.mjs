@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import http from 'node:http';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = path.resolve('dist');
 const server = http.createServer(async (req,res) => {
@@ -62,7 +62,7 @@ try {
       seed.statements=[];seed.changes=[];seed.receiptInbox=[];seed.merchantRules=[];
       await writeState(page,seed);await reload();
       await workspace.getByRole('button',{name:'Spesenabrechnung erstellen',exact:true}).click();await waitState(page,s=>s?.statements.length===1);await closeStatementInBrowser(page);
-      await waitState(page,s=>s?.statements[0].locked);await page.getByLabel('Abrechnungsstatus',{exact:true}).selectOption('ausgezahlt');
+      await waitState(page,s=>s?.statements[0].locked);await page.getByLabel('Abrechnungsstatus',{exact:true}).selectOption('ausgezahlt');await page.getByRole('alertdialog').getByRole('button',{name:'Als ausgezahlt markieren',exact:true}).click();
       frozen=structuredClone((await waitState(page,s=>s?.statements[0].status==='ausgezahlt')).statements[0]);
       await check(`${engine} ${viewport.width}: unchanged paid close stays green; unrelated month and future tariffs do not trigger correction`,async()=>{
         await mutate(saved=>{saved.expenses.push({...saved.expenses[0],id:'october-only',date:'2026-10-10',gross:999});saved.settings.tariffs[0].validTo='2026-12-31';saved.settings.tariffs.push({...saved.settings.tariffs[0],id:'future-only',validFrom:'2027-01-01',validTo:undefined,amount:999});});
@@ -117,7 +117,7 @@ try {
         assert.equal(new Set(names).size,8);assert.deepEqual((await state(page)).statements,[frozen,second]);
       });
       await check(`${engine} ${viewport.width}: cancelling latest does not reactivate paid older close; comparison remains explicit`,async()=>{
-        await page.getByLabel('Abrechnungsstatus',{exact:true}).selectOption('storniert');await waitState(page,s=>s?.statements[1].status==='storniert');assert.match(await changes.innerText(),/Neueste Version storniert/);assert.match(await page.locator('.year-month.selected').getAttribute('class'),/month-history-review/);assert.deepEqual((await state(page)).statements[0],frozen);
+        await page.getByLabel('Abrechnungsstatus',{exact:true}).selectOption('storniert');await page.getByRole('alertdialog').getByRole('button',{name:'Stornieren',exact:true}).click();await waitState(page,s=>s?.statements[1].status==='storniert');assert.match(await changes.innerText(),/Neueste Version storniert/);assert.match(await page.locator('.year-month.selected').getAttribute('class'),/month-history-review/);assert.deepEqual((await state(page)).statements[0],frozen);
       });
       await check(`${engine} ${viewport.width}: cross-tab conflict refuses correction without overwriting external saved data`,async()=>{
         const external=await state(page);external.expenses[0].description='Synthetischer anderer Tab';await writeState(page,external);

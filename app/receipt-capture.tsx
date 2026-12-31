@@ -4,7 +4,7 @@ import { AlertTriangle, Camera, Check, Copy, Inbox, ReceiptText, RotateCcw, Scan
 import type { AppState, Expense, ReceiptInboxItem } from "../lib/types";
 import { expenseCategories, today } from "../lib/config";
 import { round2 } from "../lib/calculations";
-import { cleanContext, duplicateMessage, linkingErrors, paymentPayer, similarExpense, validDate } from "../lib/receipt-linking";
+import { cleanContext, duplicateMessage, paymentPayer, similarExpense } from "../lib/receipt-linking";
 import { jpegName, readReceiptFile, rotateReceiptImage } from "../lib/receipt-file";
 import { MerchantInput, PaymentSelect, ReceiptLinkFields, useReceiptDataUrl } from "./receipt-link-fields";
 import { knownMerchants } from "../lib/merchants";
@@ -13,7 +13,9 @@ import { readAllDirections } from "../lib/device-settings";
 import { CurrencyFields } from "./currency-fields";
 
 import { usePendingWork } from "../lib/pending-work";
-import { euro, uid } from "./shared";
+import { receiptProblem } from "../lib/entry-problems";
+import { euro, uid, useGeaendert, useMarkiertesFeld, useVerwerfen, type Notify } from "./shared";
+import { ZahlFeld } from "./number-field";
 
 export function ReceiptCapture({
   state,
@@ -28,7 +30,7 @@ export function ReceiptCapture({
   state: AppState;
   month: string;
   update: (f: (s: AppState) => AppState) => void;
-  notify: (s: string, undo?: () => void) => void;
+  notify: Notify;
   close: () => void;
   initial?: ReceiptInboxItem;
   /** Eingang der Reihe nach: nach „übernehmen“ oder „im Eingang lassen“ weiter zum nächsten Beleg statt schließen. */
@@ -63,6 +65,15 @@ export function ReceiptCapture({
   /** Was die letzte Texterkennung tatsächlich gefunden hat (nicht vorbelegte Formularwerte). */
   const ocrFound = useRef<{ gross?: number; date?: string }>({});
   usePendingWork(true);
+  const geaendert = useGeaendert("beleg", { receipt, suggestion, paymentType, tripId });
+  // Neuer Beleg: Erst mit einem Foto gibt es etwas zu verlieren.
+  const { versuchen: schliessen, frage } = useVerwerfen(close, () => (!!receipt || readingReceipt) && (readingReceipt || geaendert()), !!receipt && receipt.hash !== initial?.receipt.hash);
+  // Nach einem vergeblichen Speichern: Feld markiert, bis es stimmt.
+  const [versuch, setVersuch] = useState<object | null>(null);
+  const feldFalsch = versuch ? receiptProblem(suggestion)?.feld : undefined;
+  const falsch = (feld: string) => feldFalsch === feld || undefined;
+  useMarkiertesFeld(versuch);
+  const ablehnen = (text: string) => { setVersuch({}); notify(text, undefined, "fehler"); };
 
   const selectedTripId = tripId;
   const duplicateReceipt = receipt
@@ -171,7 +182,8 @@ export function ReceiptCapture({
   const saveInbox = () => {
     if (!receipt || readingReceipt || saving.current) return;
     const duplicate = duplicateMessage(state, {id:initial?.expenseId, receipt}, initial?.id);
-    if (duplicate) return notify(duplicate);
+    if (duplicate) return notify(duplicate, undefined, "fehler");
+    if (Number.isNaN(suggestion.gross)) return ablehnen(receiptProblem({ ...suggestion, date: now })!.text);
     saving.current = true;
     const item = buildInboxItem(suggestion.rawText ? "erkannt" : "neu");
     update((s) => {
@@ -199,14 +211,12 @@ export function ReceiptCapture({
 
   const createExpenseFromReceipt = () => {
     if (readingReceipt || scanning || saving.current) return;
-    if (!receipt || !(suggestion.gross && Number.isFinite(suggestion.gross) && suggestion.gross > 0) || !validDate(suggestion.date)) {
-      notify("Bitte Datum und Betrag bestätigen");
-      return;
-    }
+    const fehlt = receiptProblem(suggestion);
+    if (fehlt) return ablehnen(fehlt.text);
+    if (!receipt || !suggestion.gross) return;
     const currency = suggestion.currency || "EUR", exchangeRate = currency === "EUR" ? 1 : suggestion.exchangeRate || 0;
-    if (!(exchangeRate > 0)) { notify(`Bitte den Kurs für ${currency} angeben (EZB-Kurs holen oder Kartenabrechnung).`); return; }
-    const problem = linkingErrors({...suggestion, date:suggestion.date!, category:suggestion.category || ""})[0] || duplicateMessage(state, {id:initial?.expenseId, receipt, merchant:suggestion.merchant, invoiceNumber:suggestion.invoiceNumber}, initial?.id);
-    if (problem) return notify(problem);
+    const problem = duplicateMessage(state, {id:initial?.expenseId, receipt, merchant:suggestion.merchant, invoiceNumber:suggestion.invoiceNumber}, initial?.id);
+    if (problem) return notify(problem, undefined, "fehler");
     const vatRate = suggestion.vatRate ?? 19;
     const net = round2(suggestion.gross / (1 + vatRate / 100));
     const expenseId = initial?.expenseId || uid();
@@ -315,10 +325,10 @@ export function ReceiptCapture({
     if (onDone) onDone(); else close();
   };
 
-  return (
+  return (<>
     <div
       className="quick-backdrop"
-      onMouseDown={(event) => event.target === event.currentTarget && close()}
+      onMouseDown={(event) => { if (event.target === event.currentTarget) { event.preventDefault(); schliessen(); } }}
     >
       <section
         className="receipt-capture"
@@ -331,7 +341,7 @@ export function ReceiptCapture({
               {initial ? "Beleg prüfen" : "Fotografieren – den Rest später"}
             </h2>
           </div>
-          <button className="icon" onClick={close} aria-label="Schließen">
+          <button className="icon" onClick={schliessen} aria-label="Schließen">
             <X />
           </button>
         </header>
@@ -435,6 +445,7 @@ export function ReceiptCapture({
                   Datum
                   <input
                     type="date"
+                    aria-invalid={falsch("date")}
                     value={suggestion.date || ""}
                     onChange={(event) =>
                       setSuggestion({ ...suggestion, date: event.target.value })
@@ -443,18 +454,7 @@ export function ReceiptCapture({
                 </label>
                 <label>
                   Betrag ({suggestion.currency && suggestion.currency !== "EUR" ? suggestion.currency : "€"})
-                  <input
-                    inputMode="decimal"
-                    type="number"
-                    step="0.01"
-                    value={suggestion.gross || ""}
-                    onChange={(event) =>
-                      setSuggestion({
-                        ...suggestion,
-                        gross: Number(event.target.value),
-                      })
-                    }
-                  />
+                  <ZahlFeld geld aria-invalid={falsch("gross")} wert={suggestion.gross} setWert={(wert) => setSuggestion({ ...suggestion, gross: wert ?? 0 })} />
                 </label>
                 <MerchantInput className="wide" label="Händler" value={suggestion.merchant || ""} known={merchants}
                   onChange={(merchant, match) => {
@@ -485,10 +485,10 @@ export function ReceiptCapture({
                   </select>
                 </label>
                 <label>Rechnungsnummer<input value={suggestion.invoiceNumber || ""} onChange={e=>setSuggestion({...suggestion, invoiceNumber:e.target.value})} /></label>
-                <CurrencyFields value={{currency: suggestion.currency || "EUR", exchangeRate: suggestion.exchangeRate ?? (suggestion.currency && suggestion.currency !== "EUR" ? 0 : 1), exchangeRateSource: suggestion.exchangeRateSource, gross: suggestion.gross || 0, date: suggestion.date || ""}}
+                <CurrencyFields kursFehlt={falsch("exchangeRate")} value={{currency: suggestion.currency || "EUR", exchangeRate: suggestion.exchangeRate ?? (suggestion.currency && suggestion.currency !== "EUR" ? 0 : 1), exchangeRateSource: suggestion.exchangeRateSource, gross: suggestion.gross || 0, date: suggestion.date || ""}}
                   onChange={patch => { for (const key of ["currency", "exchangeRate", "exchangeRateSource"]) editedFields.current.add(key); setSuggestionState(current => ({...current, ...patch})); }} />
                 <PaymentSelect value={paymentType} onChange={setPaymentType} />
-                <ReceiptLinkFields value={{...suggestion, category:suggestion.category || "", date:suggestion.date || "", tripId:selectedTripId}} onChange={patch => {
+                <ReceiptLinkFields falsch={feldFalsch} value={{...suggestion, category:suggestion.category || "", date:suggestion.date || "", tripId:selectedTripId}} onChange={patch => {
                   const {tripId:nextTrip, ...context} = patch;
                   if ("tripId" in patch) setTripId(nextTrip);
                   setSuggestion({...suggestion, ...context});
@@ -498,7 +498,7 @@ export function ReceiptCapture({
           </div>
         )}
         {receipt && (
-          <footer>
+          <footer data-einmal>
             <button className="ghost" onClick={saveInbox} disabled={scanning || readingReceipt} title={scanning ? "Erst nach der Texterkennung – oder „Erkennung abbrechen“" : undefined}>
               <Inbox size={17} />
               Nur im Eingang speichern
@@ -520,5 +520,6 @@ export function ReceiptCapture({
         </p>
       </section>
     </div>
-  );
+    {frage}
+  </>);
 }

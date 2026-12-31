@@ -1,13 +1,15 @@
 // Aus app/page.tsx herausgelöst (1.18.3, unverändert verschoben); Übersicht im README unter „Aufbau der Oberfläche“.
 import { useEffect, useState } from "react";
-import { AlertTriangle, Car, Plus, Save, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, Car, Plus, RotateCcw, Save, ShieldCheck, Trash2 } from "lucide-react";
 import type { AppState, VehicleProfile } from "../lib/types";
 import { today } from "../lib/config";
 import { readAllDirections, setReadAllDirections } from "../lib/device-settings";
 
 import { usePendingWork } from "../lib/pending-work";
 import { appRelease } from "../lib/release";
-import { uid } from "./shared";
+import { settingsProblem } from "../lib/entry-problems";
+import { ZahlFeld } from "./number-field";
+import { uid, type Notify } from "./shared";
 
 export function SettingsPanel({
   state,
@@ -17,7 +19,7 @@ export function SettingsPanel({
 }: {
   state: AppState;
   update: (f: (s: AppState) => AppState) => void;
-  notify: (s: string) => void;
+  notify: Notify;
   /** Bürokasse auf diesem Gerät anbieten (gilt sofort, nur für dieses Gerät). */
   kasse?: { sichtbar: boolean; setSichtbar: (value: boolean) => void };
 }) {
@@ -25,7 +27,10 @@ export function SettingsPanel({
   const [allDirections, setAllDirections] = useState(readAllDirections);
   // Oben über „Außendienst · Innendienst“ umgeschaltet: hier übernehmen, sonst würde „Speichern“ es zurückdrehen.
   useEffect(() => setLocal((current) => current.staffRole === state.settings.staffRole ? current : { ...current, staffRole: state.settings.staffRole }), [state.settings.staffRole]);
-  usePendingWork(JSON.stringify(local) !== JSON.stringify(state.settings));
+  const geaendert = JSON.stringify(local) !== JSON.stringify(state.settings);
+  usePendingWork(geaendert);
+  /** Zählt hoch, damit nach „Änderungen verwerfen“ auch halb getippte Zahlen verschwinden. */
+  const [runde, setRunde] = useState(0);
   const addVehicle = (ownership: VehicleProfile["ownership"]) => {
     const vehicle: VehicleProfile = {
       id: uid(),
@@ -62,6 +67,8 @@ export function SettingsPanel({
     });
   };
   const save = () => {
+    const problem = settingsProblem(local);
+    if (problem) return notify(problem, undefined, "fehler");
     update((s) => {
       s.changes.push({
         id: uid(),
@@ -352,16 +359,7 @@ export function SettingsPanel({
               </label>
               <label>
                 Grenze (Minuten)
-                <input
-                  type="number"
-                  value={local.internalMinutes}
-                  onChange={(e) =>
-                    setLocal({
-                      ...local,
-                      internalMinutes: Number(e.target.value),
-                    })
-                  }
-                />
+                <ZahlFeld key={runde} nullZeigen nachkomma={0} wert={local.internalMinutes} setWert={(wert) => setLocal({ ...local, internalMinutes: wert ?? 0 })} />
               </label>
             </div>
             <div className="info-box yellow">
@@ -446,13 +444,16 @@ export function SettingsPanel({
                   setLocal({ ...local, tariffs: a });
                 }}
               />
-              <input
-                type="number"
-                step="0.01"
-                value={t.amount}
-                onChange={(e) => {
+              <ZahlFeld
+                key={runde}
+                geld={t.unit === "EUR"}
+                nullZeigen
+                nachkomma={3}
+                aria-label={`Betrag ${t.label}`}
+                wert={t.amount}
+                setWert={(wert) => {
                   const a = [...local.tariffs];
-                  a[i] = { ...t, amount: Number(e.target.value) };
+                  a[i] = { ...t, amount: wert ?? 0 };
                   setLocal({ ...local, tariffs: a });
                 }}
               />
@@ -462,6 +463,10 @@ export function SettingsPanel({
         </div>
       </section>
       <div className="sticky-save">
+        {geaendert && <button className="ghost" onClick={() => { setLocal(structuredClone(state.settings)); setRunde((n) => n + 1); }}>
+          <RotateCcw size={17} />
+          Änderungen verwerfen
+        </button>}
         <button className="primary" onClick={save}>
           <Save size={18} />
           Einstellungen speichern
