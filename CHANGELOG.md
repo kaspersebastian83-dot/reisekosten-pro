@@ -1,5 +1,26 @@
 # Release Notes
 
+## 1.22.0 – 31. Dezember 2026
+
+Feinschliff bei der Eingabe, am PC und in Handygröße geprüft (nur erfundene Daten). Berechnung (`buildStatement`),
+Speicherformat und Exporte unverändert.
+- **Beträge bleiben wie getippt:** „1.234,50“ wurde im deutschen Browser zu 234,50, „12.50“ zu 50; das Mausrad über dem Feld
+  änderte den Betrag mit. Betrags- und Kilometerfelder sind jetzt Textfelder wie in der Bürokasse (`app/number-field.tsx`,
+  `lib/number-input.ts`). Punkt und Komma gehen, „1.234“ ist 1234. Unlesbares wird gemeldet und nie gespeichert. „Brutto“ ist
+  anfangs leer statt „0“. Beim Kurs gilt der Punkt als Komma („1.085“ = 1,085).
+- **Verwerfen fragt nach:** ✕ und der Klick neben das Fenster fragen „Eingaben verwerfen?“, wenn etwas eingegeben oder ein
+  Belegfoto gewählt ist (Kosten, Reise, Beleg, Bürokasse). „Abbrechen“ schließt weiterhin sofort.
+- **Einstellungen:** neuer Knopf „Änderungen verwerfen“; bisher ließ sich die Seite nur mit Speichern verlassen.
+- **Schneller zweiter Klick:** Kommt innerhalb einer halben Sekunde an derselben Stelle ein zweiter Klick und hat sich die Seite
+  darunter geändert, zählt er nicht (`lib/second-click.ts`). Bisher buchte ein Doppelklick bei „Nacheinander zuordnen“ den
+  nächsten Beleg ungesehen, „Neue Version erstellen“ legte zwei Versionen an, und am Handy öffnete sich hinter „Speichern &
+  fertig“ die Kamera oder eine neue Reise. Die Tastatur ist nicht betroffen.
+- **Meldungen:** stehen über den Knöpfen statt auf ihnen. Fehler tragen ein Warnzeichen statt eines Hakens und bleiben 7 s. Fehlt
+  etwas, steht der Grund bei den Knöpfen, und das Feld ist markiert. Bei der Reise steht der Grund am Handy neben dem grauen
+  Speichern-Knopf.
+- **Abgeschlossene Abrechnung:** „ausgezahlt“ und „storniert“ fragen erst nach; bisher galt die Auswahl sofort, auch mit der
+  Pfeiltaste.
+
 ## 1.21.3 – 29. Dezember 2026
 
 App am PC und in Handygröße durchgeklickt (nur erfundene Daten). Berechnung (`buildStatement`), Speicherformat und Exporte

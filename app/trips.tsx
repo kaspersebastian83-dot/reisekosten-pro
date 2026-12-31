@@ -8,7 +8,9 @@ import { manualTripErrors, manualTripInterval, manualTripReviewNotes, projectPla
 import { usePendingWork } from "../lib/pending-work";
 import { nextTripDraft } from "../lib/batch-entry";
 import { linkedExpenseCount, removeTrip } from "../lib/entry-removal";
-import { BatchCount, Modal, blankTrip, dateDe, euro, focusFirstField, uid } from "./shared";
+import { tripProblem } from "../lib/entry-problems";
+import { BatchCount, FormProblem, Modal, blankTrip, dateDe, euro, focusFirstField, uid, useGeaendert, type Notify } from "./shared";
+import { ZahlFeld } from "./number-field";
 
 export function Trips({
   state,
@@ -20,7 +22,7 @@ export function Trips({
 }: {
   state: AppState;
   update: (f: (s: AppState) => AppState) => void;
-  notify: (s: string) => void;
+  notify: Notify;
   editing: Trip | null;
   setEditing: (trip: Trip | null) => void;
   onSaved?: () => void;
@@ -29,10 +31,13 @@ export function Trips({
   // Stapelerfassung: Anzahl der in dieser Runde gespeicherten Reisen; endet, wenn das Fenster schließt.
   const [batch, setBatch] = useState(0);
   useEffect(() => { if (!editing) setBatch(0); }, [editing]);
+  const geaendert = useGeaendert(editing?.id, editing);
+  const gespeichert = state.trips.find((t) => t.id === editing?.id);
+  const problem = editing && tripProblem(editing, gespeichert?.order);
   // reviewed: „Speichern & geprüft“ – die Reise ist angesehen; es bleiben nur Hinweise, die an den Daten selbst liegen
   // (z. B. fehlendes Reiseziel), nicht die allgemeinen Prüfnotizen und keine Hinweise aus dem Import.
   const save = (next = false, reviewed = false) => {
-    if (!editing || manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length) return;
+    if (!editing || problem) return;
     const t = {
       ...editing,
       order: editing.noProject ? "" : editing.order,
@@ -91,6 +96,7 @@ export function Trips({
               : "Neue Dienstreise"
           }
           close={() => setEditing(null)}
+          geaendert={geaendert}
           onSubmitShortcut={() => save(true)}
           wide
         >
@@ -101,21 +107,23 @@ export function Trips({
             settings={state.settings}
             trips={state.trips}
           />
-          <div className="modal-actions">
+          <div className="modal-actions" data-einmal>
+            {/* Auf dem Handy steht die Spalte mit den Gründen unterhalb des Bildes. */}
+            {problem && (gespeichert || geaendert()) && <FormProblem className="nur-schmal" text={problem.text} />}
             <BatchCount count={batch} noun={["Reise", "Reisen"]} />
             {state.trips.some((t) => t.id === editing.id) && <button className="ghost danger modal-delete" onClick={deleteEditing}><Trash2 size={16} /> Reise löschen</button>}
             <button className="ghost" onClick={() => setEditing(null)}>
               Abbrechen
             </button>
-            <button className="ghost batch-next" onClick={() => save(true)} disabled={!!manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length} title="Strg+Enter">
+            <button className="ghost batch-next" onClick={() => save(true)} disabled={!!problem} title="Strg+Enter">
               <Plus size={17} />
               Speichern & nächste
             </button>
-            {state.trips.some((t) => t.id === editing.id) && <button className="ghost save-reviewed" onClick={() => save(false, true)} disabled={!!manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length} title="Speichert die Reise als geprüft – der Hinweis „ungeprüft“ entfällt.">
+            {state.trips.some((t) => t.id === editing.id) && <button className="ghost save-reviewed" onClick={() => save(false, true)} disabled={!!problem} title="Speichert die Reise als geprüft – der Hinweis „ungeprüft“ entfällt.">
               <Check size={17} />
               Speichern & geprüft
             </button>}
-            <button className="primary" onClick={() => save()} disabled={!!manualTripErrors(editing, state.trips.find(t => t.id === editing.id)?.order).length}>
+            <button className="primary" onClick={() => save()} disabled={!!problem}>
               <Save size={17} />
               Speichern & fertig
             </button>
@@ -131,10 +139,14 @@ function TripForm({ trip, setTrip, settings, trips }: {
   const set = <K extends keyof Trip>(k: K, v: Trip[K]) => setTrip({ ...trip, [k]: v });
   const originalProject = trips.find(t => t.id === trip.id)?.order;
   const existing = originalProject !== undefined;
+  const problem = tripProblem(trip, originalProject);
   const errors = manualTripErrors(trip, originalProject);
+  if (problem && !errors.length) errors.push(problem.text);
   // Vor der ersten Eingabe keine roten Fehler, nur ein ruhiger Hinweis auf die Pflichtangaben.
   const [initial] = useState(() => JSON.stringify(trip));
   const untouched = !existing && JSON.stringify(trip) === initial;
+  // Noch leere Pflichtfelder nicht rot färben – nur, was eingetragen ist und nicht stimmt.
+  const falsch = (feld: keyof Trip) => (!untouched && problem?.feld === feld && !!trip[feld]) || Number.isNaN(trip[feld]) || undefined;
   const interval = manualTripInterval(trip);
   const days = errors.length ? [] : [...groupTripsByDay([trip])].map(([date, dayTrips]) => calculateDay(date, dayTrips, settings));
   const selectedVehicle = settings.vehicles.find(v => v.id === trip.vehicleId);
@@ -152,7 +164,7 @@ function TripForm({ trip, setTrip, settings, trips }: {
     <div className="form-grid trip-fields">
       <p className="wide trip-intro">Pflichtangaben mit *. Erfasst wird die berufliche Abwesenheit von Wohnung und erster Tätigkeitsstätte.</p>
       {!trip.noProject && <label className="wide">Projekt *
-        <input aria-label="Projekt *" required list="trip-projects" placeholder="26.0123 Musterstadt" title="Nummer und Ort, frei eingeben oder bisheriges Projekt auswählen" value={trip.order} onChange={e => changeProject(e.target.value)} />
+        <input aria-label="Projekt *" required list="trip-projects" placeholder="26.0123 Musterstadt" title="Nummer und Ort, frei eingeben oder bisheriges Projekt auswählen" aria-invalid={falsch("order")} value={trip.order} onChange={e => changeProject(e.target.value)} />
         <datalist id="trip-projects">{projectSuggestions(trips).map(p => <option key={p} value={p} />)}</datalist>
         {existing && !projectPlace(trip.order) && <small>Vorhandene Projektangabe kann unverändert bleiben.</small>}
       </label>}
@@ -162,9 +174,9 @@ function TripForm({ trip, setTrip, settings, trips }: {
       <label>Reiseziel *<input aria-label="Reiseziel *" required title="Projektort vorgeschlagen, frei überschreibbar. Vorschau nur für Inland." value={trip.destination} onChange={e => set("destination", e.target.value)} /></label>
       <div className="wide trip-times">
       <label>Abfahrt Datum *<input required type="date" value={trip.date} onChange={e => setTrip({...trip, date: e.target.value, endDate: !trip.endDate || trip.endDate === trip.date ? e.target.value : trip.endDate})} /></label>
-      <label>Abfahrt Uhrzeit *<input required type="time" step="1" value={trip.startTime} onChange={e => set("startTime", e.target.value)} /></label>
-      <label>Rückkehr Datum *<input required type="date" value={trip.endDate || trip.date} onChange={e => set("endDate", e.target.value)} /></label>
-      <label>Rückkehr Uhrzeit *<input required type="time" step="1" value={trip.endTime} onChange={e => set("endTime", e.target.value)} /></label>
+      <label>Abfahrt Uhrzeit *<input required type="time" step="1" aria-invalid={falsch("startTime")} value={trip.startTime} onChange={e => set("startTime", e.target.value)} /></label>
+      <label>Rückkehr Datum *<input required type="date" aria-invalid={falsch("endDate")} value={trip.endDate || trip.date} onChange={e => set("endDate", e.target.value)} /></label>
+      <label>Rückkehr Uhrzeit *<input required type="time" step="1" aria-invalid={falsch("endTime")} value={trip.endTime} onChange={e => set("endTime", e.target.value)} /></label>
       </div>
       {(!!interval?.nights || trip.overnight) && <div className="wide trip-overnight">
         <label className="check"><input type="checkbox" checked={trip.overnight} onChange={e => set("overnight", e.target.checked)} />{interval?.nights === 1 ? "Auswärtige Übernachtung zwischen Abfahrt und Rückkehr tatsächlich erfolgt" : `Alle ${interval?.nights || 0} auswärtigen Übernachtungen zwischen Abfahrt und Rückkehr tatsächlich erfolgt`}</label>
@@ -227,33 +239,15 @@ function TripForm({ trip, setTrip, settings, trips }: {
       </label>
       <label>
         Dienstliche Kilometer
-        <input
-          type="number"
-          min="0"
-          step="0.1"
-          value={trip.businessKm}
-          onChange={(e) => set("businessKm", Number(e.target.value))}
-        />
+        <ZahlFeld nullZeigen aria-invalid={falsch("businessKm")} wert={trip.businessKm} setWert={(wert) => set("businessKm", wert ?? 0)} />
       </label>
       <label>
         Kilometerstand Start
-        <input
-          type="number"
-          value={trip.kmStart ?? ""}
-          onChange={(e) =>
-            set("kmStart", e.target.value ? Number(e.target.value) : undefined)
-          }
-        />
+        <ZahlFeld nullZeigen aria-invalid={falsch("kmStart")} wert={trip.kmStart} setWert={(wert) => set("kmStart", wert)} />
       </label>
       <label>
         Kilometerstand Ende
-        <input
-          type="number"
-          value={trip.kmEnd ?? ""}
-          onChange={(e) =>
-            set("kmEnd", e.target.value ? Number(e.target.value) : undefined)
-          }
-        />
+        <ZahlFeld nullZeigen aria-invalid={falsch("kmEnd")} wert={trip.kmEnd} setWert={(wert) => set("kmEnd", wert)} />
       </label>
       <label>
         Fahrtart
@@ -268,16 +262,7 @@ function TripForm({ trip, setTrip, settings, trips }: {
       </label>
       <label>
         Manuelle Abwesenheit (Min.)
-        <input
-          type="number"
-          value={trip.manualAbsenceMinutes ?? ""}
-          onChange={(e) =>
-            set(
-              "manualAbsenceMinutes",
-              e.target.value ? Number(e.target.value) : undefined,
-            )
-          }
-        />
+        <ZahlFeld nullZeigen nachkomma={0} aria-invalid={falsch("manualAbsenceMinutes")} wert={trip.manualAbsenceMinutes} setWert={(wert) => set("manualAbsenceMinutes", wert)} />
       </label>
       </div></details>
     </div>

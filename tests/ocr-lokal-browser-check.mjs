@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const root = path.resolve('dist');
 const server = http.createServer(async (req, res) => {
   try {
@@ -44,7 +44,7 @@ try {
     assert.equal(await page.getByText('Die automatische Erkennung war nicht möglich.', { exact: false }).count(), 0, 'Belegerkennung läuft ohne fremden Server');
     await new Promise((r) => setTimeout(r, 100));
   }
-  assert.equal(await betrag.inputValue(), '53.55', 'Bruttobetrag gelesen');
+  assert.equal(await betrag.inputValue(), '53,55', 'Bruttobetrag gelesen');
   assert.equal(await capture.getByLabel('Datum', { exact: true }).inputValue(), '2026-10-14', 'Belegdatum gelesen');
   assert.deepEqual(fremd, [], 'keine Anfrage an einen fremden Server');
   assert.ok(eigen.includes('/reisekosten-pro/tesseract/worker.min.js'), 'Arbeitsskript aus der App selbst');

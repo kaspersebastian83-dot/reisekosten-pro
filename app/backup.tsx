@@ -15,6 +15,7 @@ import { belegListe, belegMonate } from "../lib/belege-zip";
 import { monthLabel } from "../lib/month-navigation";
 
 import { usePendingWork } from "../lib/pending-work";
+import type { Notify } from "./shared";
 
 export function Backup({
   state,
@@ -26,7 +27,7 @@ export function Backup({
 }: {
   state: AppState;
   setState: (s: AppState) => void;
-  notify: (s: string) => void;
+  notify: Notify;
   folder: FolderStorage;
   share: ExportShare;
   handoff: Handoff;
@@ -43,14 +44,14 @@ export function Backup({
         const parsed = JSON.parse(await file.text()) as AppState;
         if (!parsed.settings || !Array.isArray(parsed.trips)) throw new Error();
         restored = normalizeState(parsed);
-      } catch { notify("Ungültige Datensicherung"); return; }
+      } catch { notify("Ungültige Datensicherung", undefined, "fehler"); return; }
       // Ausdrücklich bestätigen; abgeschlossene Abrechnungen, die dabei wegfielen, werden genannt.
       const dropped = droppedClosings(state, restored);
       const linked = folder.status.kind === "ok";
       if (!confirm(`Aktuellen Datenbestand durch „${file.name}“ ersetzen?\n\nInhalt: ${restored.trips.length} Reisen, ${restored.expenses.length} Kosten, ${restored.statements.length} Abrechnungsversionen.${linked ? "\nDer aktuelle Stand wird vorher im SpesenKit-Ordner gesichert." : "\nOhne SpesenKit-Ordner gibt es keine automatische Sicherung des aktuellen Stands – vorher „Sicherung herunterladen“ verwenden."}${dropped.length ? `\n\nACHTUNG: Diese abgeschlossenen Abrechnungen sind in der Datei nicht enthalten: ${dropped.join(", ")}.` : ""}`)) return;
       if (linked) {
         try { await folder.backupNow("vor_wiederherstellung"); }
-        catch (error) { notify(`Nicht wiederhergestellt: Der aktuelle Stand konnte nicht gesichert werden (${error instanceof Error ? error.message : "Fehler"}).`); return; }
+        catch (error) { notify(`Nicht wiederhergestellt: Der aktuelle Stand konnte nicht gesichert werden (${error instanceof Error ? error.message : "Fehler"}).`, undefined, "fehler"); return; }
       }
       setState(restored);
       notify("Datensicherung wiederhergestellt");
@@ -76,7 +77,7 @@ export function Backup({
           abgeschlossene Abrechnungen als JSON.
         </p>
         <ExportDeliveryChoice share={share} />
-        <button className="primary" onClick={() => void exportBackup(state).catch((error) => notify(error instanceof MissingReceiptImageError ? error.message : "JSON-Sicherung konnte nicht erstellt werden."))}>
+        <button className="primary" onClick={() => void exportBackup(state).catch((error) => notify(error instanceof MissingReceiptImageError ? error.message : "JSON-Sicherung konnte nicht erstellt werden.", undefined, "fehler"))}>
           <Download size={18} />
           {share.offered && share.sharing ? "Sicherung teilen" : "Sicherung herunterladen"}
         </button>
@@ -125,7 +126,7 @@ export function Backup({
                   setState(demoState());
                   notify("Demo-Daten geladen");
                 })
-                .catch(() => notify("Demo-Daten konnten nicht geladen werden."));
+                .catch(() => notify("Demo-Daten konnten nicht geladen werden.", undefined, "fehler"));
             }}
           >
             Demo-Daten laden
@@ -194,7 +195,7 @@ export function Backup({
 /** Nach „Speichern & nächste“: Fokus auf das erste Eingabefeld des (neu gerenderten) Formulars. */
 
 /** „Belegfotos als ZIP“ (seit 1.20.0): alle Belegfotos als Bilddateien – zum Kopieren auf den PC oder zum Weitergeben. */
-function BelegeZipCard({ state, notify, share }: { state: AppState; notify: (s: string) => void; share: ExportShare }) {
+function BelegeZipCard({ state, notify, share }: { state: AppState; notify: Notify; share: ExportShare }) {
   const [monat, setMonat] = useState("");
   const [busy, setBusy] = useState(false);
   usePendingWork(busy);
@@ -207,7 +208,7 @@ function BelegeZipCard({ state, notify, share }: { state: AppState; notify: (s: 
     try {
       const { fotos, fehlen } = await exportBelegeZip(state, monat || undefined);
       notify(`${fotos === 1 ? "1 Belegfoto" : `${fotos} Belegfotos`} in der ZIP-Datei.${fehlen ? ` ${fehlen === 1 ? "1 Bild fehlt" : `${fehlen} Bilder fehlen`} auf diesem Gerät – siehe Belegliste.csv.` : ""}`);
-    } catch { notify("Die ZIP-Datei konnte nicht erstellt werden. Bitte erneut versuchen."); }
+    } catch { notify("Die ZIP-Datei konnte nicht erstellt werden. Bitte erneut versuchen.", undefined, "fehler"); }
     finally { setBusy(false); }
   };
   return (

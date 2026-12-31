@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = path.resolve('dist');
 const server = http.createServer(async (req,res) => {

@@ -6,6 +6,7 @@ import { alsGesendetVermerken, anzahl, belegeDerAuswahl, berichtKurz, fingerabdr
 import type { AppState } from "../lib/types";
 import type { ExportShare } from "./export-share";
 import type { FolderStorage } from "./folder-storage";
+import type { Notify } from "./shared";
 
 /*
  * Übergabe Handy → PC (Regeln und Dateiformat: lib/uebergabe.ts).
@@ -42,7 +43,7 @@ export interface Handoff {
 export type SendStatus = "gesendet" | "geaendert" | "offen";
 export const sendStatusLabel: Record<SendStatus, string> = { gesendet: "gesendet", geaendert: "geändert – noch nicht gesendet", offen: "noch nicht gesendet" };
 
-export function useHandoff(state: AppState, share: ExportShare, notify: (message: string) => void, appVersion: string): Handoff {
+export function useHandoff(state: AppState, share: ExportShare, notify: Notify, appVersion: string): Handoff {
   const [phone] = useState(() => touchDevice());
   const [sent, setSent] = useState(() => sentRecords());
   const [last, setLast] = useState(() => lastHandoff());
@@ -81,7 +82,7 @@ export function useHandoff(state: AppState, share: ExportShare, notify: (message
           if (stored) { setSent(next); setLast(at); }
           notify(`${eintraege(anzahl(auswahl))} an den PC gesendet. Am PC: Datensicherung → „Vom Handy übernehmen“.${fehlen ? ` ${fehlen} Belegbild(er) fehlen auf diesem Gerät.` : ""}${stored ? "" : " Der Vermerk „gesendet“ ließ sich nicht speichern – die Einträge bleiben als offen stehen und werden beim nächsten Mal erneut gesendet."}`);
         });
-      } catch { notify("Die Übergabe konnte nicht erstellt werden. Bitte erneut versuchen."); }
+      } catch { notify("Die Übergabe konnte nicht erstellt werden. Bitte erneut versuchen.", undefined, "fehler"); }
       finally { setBusy(false); }
     })();
   }, [busy, share, notify, appVersion]);
@@ -118,7 +119,7 @@ export function HandoffSendCard({ handoff }: { handoff: Handoff }) {
 interface Vorschau { name: string; eingang: Uebergabe; ergebnis: Uebernahme; ausgang: AppState }
 
 /** Karte unter „Datensicherung“ am PC: Datei wählen → Vorschau → übernehmen. */
-export function HandoffImportCard({ state, setState, notify, folder }: { state: AppState; setState: (state: AppState) => void; notify: (message: string) => void; folder: FolderStorage }) {
+export function HandoffImportCard({ state, setState, notify, folder }: { state: AppState; setState: (state: AppState) => void; notify: Notify; folder: FolderStorage }) {
   const [vorschau, setVorschau] = useState<Vorschau | null>(null);
   const [working, setWorking] = useState(false);
 
@@ -131,7 +132,7 @@ export function HandoffImportCard({ state, setState, notify, folder }: { state: 
       const fehlendeBilder = await missingStoredImages(Object.keys(eingang.belege)).catch(() => new Set<string>());
       // Vorschau = dieselbe Rechnung wie die Übernahme, nur ohne zu speichern.
       setVorschau({ name: file.name, eingang, ausgang: state, ergebnis: uebernehmen(state, eingang, { id: crypto.randomUUID(), at: new Date().toISOString(), fehlendeBilder }) });
-    } catch (error) { notify(error instanceof UebergabeFehler ? error.message : "Die Datei konnte nicht gelesen werden."); }
+    } catch (error) { notify(error instanceof UebergabeFehler ? error.message : "Die Datei konnte nicht gelesen werden.", undefined, "fehler"); }
   };
   // Dateiauswahl ohne dauerhaftes Eingabefeld: Unter „Datensicherung“ bleibt „Sicherung wiederherstellen“ das einzige Dateifeld.
   const waehlen = () => {
@@ -143,12 +144,12 @@ export function HandoffImportCard({ state, setState, notify, folder }: { state: 
   const bestaetigen = async () => {
     if (!vorschau || working) return;
     // Hat sich der Bestand seit der Vorschau geändert (anderer Tab, Ordnerabgleich), gilt die Vorschau nicht mehr.
-    if (vorschau.ausgang !== state) { setVorschau(null); notify("Der Bestand hat sich inzwischen geändert. Bitte die Datei erneut wählen."); return; }
+    if (vorschau.ausgang !== state) { setVorschau(null); notify("Der Bestand hat sich inzwischen geändert. Bitte die Datei erneut wählen.", undefined, "fehler"); return; }
     setWorking(true);
     try {
       if (folder.status.kind === "ok") {
         try { await folder.backupNow("vor_uebernahme"); }
-        catch (error) { notify(`Nicht übernommen: Der aktuelle Stand konnte nicht gesichert werden (${error instanceof Error ? error.message : "Fehler"}).`); return; }
+        catch (error) { notify(`Nicht übernommen: Der aktuelle Stand konnte nicht gesichert werden (${error instanceof Error ? error.message : "Fehler"}).`, undefined, "fehler"); return; }
       }
       // Bilder zuerst bereitlegen: Beim Speichern des Bestands werden sie abgelegt, kein Verweis zeigt ins Leere.
       for (const [fileId, dataUrl] of Object.entries(vorschau.ergebnis.bericht.belege)) rememberReceiptImage(fileId, dataUrl);

@@ -14,6 +14,7 @@ import { backupKindLabels, closingBackup, dailyBackup, droppedClosings, listBack
 import type { StatementSnapshot } from "../lib/types";
 import { appRelease } from "../lib/release";
 import type { AppState } from "../lib/types";
+import type { Notify } from "./shared";
 
 export type FolderStatus =
   | { kind: "checking"; name?: string }
@@ -41,7 +42,7 @@ export function useFolderStorage({ ready, committed, waitForLocal, adoptState, n
   waitForLocal: () => Promise<void>;
   /** Übernimmt einen Stand aus dem Ordner in den lokalen Speicher (mit dessen Mehrtab-Prüfung). */
   adoptState: (next: AppState) => Promise<void>;
-  notify: (text: string) => void;
+  notify: Notify;
 }) {
   const [status, setStatusState] = useState<FolderStatus>({ kind: "checking" });
   const statusRef = useRef(status);
@@ -226,7 +227,7 @@ export function useFolderStorage({ ready, committed, waitForLocal, adoptState, n
     try { chosen = await pickFolder(); }
     catch (error) {
       if ((error as { name?: string })?.name === "AbortError") return;
-      notify(`Ordner konnte nicht gewählt werden: ${message(error)} (Browser-Richtlinie?)`); return;
+      notify(`Ordner konnte nicht gewählt werden: ${message(error)} (Browser-Richtlinie?)`, undefined, "fehler"); return;
     }
     try {
       const root = await resolveAppFolder(chosen);
@@ -243,7 +244,7 @@ export function useFolderStorage({ ready, committed, waitForLocal, adoptState, n
     const permission = handle ? await handle.requestPermission?.({ mode: "readwrite" }).catch(() => "denied" as const) ?? "granted" : "denied";
     const current = await suiteLinks.get().catch(() => undefined);
     if (!current) { setStatus({ kind: "none" }); return; }
-    if (permission !== "granted") { notify("Zugriff nicht erteilt. Die Daten werden weiter nur im Browser gespeichert."); return; }
+    if (permission !== "granted") { notify("Zugriff nicht erteilt. Die Daten werden weiter nur im Browser gespeichert.", undefined, "fehler"); return; }
     await reconcile(current);
   }, [notify, reconcile, setStatus]);
 

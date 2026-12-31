@@ -4,7 +4,7 @@ import { AlertTriangle, Plus, Save, Trash2 } from "lucide-react";
 import type { AppState, Expense } from "../lib/types";
 import { expenseCategories } from "../lib/config";
 import { expenseConflictsWithMileageAllowance, round2 } from "../lib/calculations";
-import { cleanContext, duplicateMessage, linkingErrors, paymentPayer, syncExpenseLink, validDate } from "../lib/receipt-linking";
+import { cleanContext, paymentPayer, syncExpenseLink, validDate } from "../lib/receipt-linking";
 import { readReceiptFile } from "../lib/receipt-file";
 import { MerchantInput, PaymentSelect, ReceiptAttachment, ReceiptLinkFields } from "./receipt-link-fields";
 import { knownMerchants, learnMerchant, type KnownMerchant } from "../lib/merchants";
@@ -14,7 +14,9 @@ import { CurrencyFields } from "./currency-fields";
 import { usePendingWork } from "../lib/pending-work";
 import { nextExpenseDraft } from "../lib/batch-entry";
 import { removeExpense } from "../lib/entry-removal";
-import { BatchCount, Modal, blankExpense, dateDe, euro, focusFirstField, uid } from "./shared";
+import { expenseProblem } from "../lib/entry-problems";
+import { BatchCount, FormProblem, Modal, blankExpense, dateDe, euro, focusFirstField, uid, useGeaendert, useMarkiertesFeld, type Notify } from "./shared";
+import { ZahlFeld } from "./number-field";
 
 export function Expenses({
   state,
@@ -29,7 +31,7 @@ export function Expenses({
   onClosed?: () => void;
   state: AppState;
   update: (f: (s: AppState) => AppState) => void;
-  notify: (s: string, undo?: () => void) => void;
+  notify: Notify;
   initialExpenseId: string | null;
   clearInitialExpense: () => void;
   initialDraft?: Expense | null;
@@ -76,11 +78,15 @@ export function Expenses({
     expenseConflictsWithMileageAllowance(state.settings, state.trips, editing);
   const [batch, setBatch] = useState(0);
   useEffect(() => { if (!editing) setBatch(0); }, [editing]);
+  const geaendert = useGeaendert(editing?.id, editing);
+  // Nach einem vergeblichen Speichern: Grund neben den Knöpfen und Feld markiert, bis es stimmt.
+  const [versuch, setVersuch] = useState<{ id: string } | null>(null);
+  const problem = editing && versuch?.id === editing.id ? expenseProblem(state, editing) : null;
+  const falsch = (feld: string) => problem?.feld === feld || undefined;
+  useMarkiertesFeld(versuch);
   const save = (next = false) => {
     if (!editing || readingReceipt || saving.current) return;
-    const problem = linkingErrors(editing)[0] || (!validDate(editing.date) || !Number.isFinite(editing.gross) || editing.gross <= 0 ? "Bitte Rechnungsdatum und positiven Betrag prüfen" : "")
-      || (editing.currency !== "EUR" && !(editing.exchangeRate > 0) ? `Bitte den Kurs für ${editing.currency} angeben (EZB-Kurs holen oder Kartenabrechnung).` : "") || duplicateMessage(state, editing);
-    if (problem) return notify(problem);
+    if (expenseProblem(state, editing)) { setVersuch({ id: editing.id }); return; }
     const duplicateReceipt =
       !!editing.receipt &&
       state.expenses.some(
@@ -172,13 +178,13 @@ export function Expenses({
     try {
       const receipt = {id:uid(), ...await readReceiptFile(file)};
       if (revision === receiptRevision.current) setEditing(current => current ? {...current, receipt} : null);
-    } catch { if (revision === receiptRevision.current) notify("Beleg konnte nicht gelesen werden. Bitte erneut auswählen."); }
+    } catch { if (revision === receiptRevision.current) notify("Beleg konnte nicht gelesen werden. Bitte erneut auswählen.", undefined, "fehler"); }
     finally { if (revision === receiptRevision.current) setReadingReceipt(false); }
   };
   return (
     <>
       {editing && (
-        <Modal title="Kosten & Beleg" close={() => setEditing(null)} onSubmitShortcut={() => save(true)} wide>
+        <Modal title="Kosten & Beleg" close={() => setEditing(null)} geaendert={() => readingReceipt || geaendert()} foto={!!editing.receipt && !state.expenses.some((e) => e.id === editing.id)} onSubmitShortcut={() => save(true)} wide>
           {workspaceMonth && <p className="notice" role="status">Arbeitsmonat: {monthLabel(workspaceMonth)}. Rechnungsdatum bitte am Beleg prüfen.{validDate(editing.date) && !editing.date.startsWith(workspaceMonth) && ` Diese Ausgabe erscheint wegen ihres Rechnungsdatums in ${monthLabel(editing.date.slice(0,7))}.`}</p>}
           {/* Zweispaltig: links Betrag, Beleg und Details; rechts Projekt und Reisezuordnung. */}
           <div className="expense-layout">
@@ -187,6 +193,7 @@ export function Expenses({
               Datum
               <input
                 type="date"
+                aria-invalid={falsch("date")}
                 value={editing.date}
                 onChange={(e) =>
                   setEditing({ ...editing, date: e.target.value })
@@ -219,26 +226,24 @@ export function Expenses({
             </label>
             <label>
               Brutto ({editing.currency && editing.currency !== "EUR" ? editing.currency : "€"})
-              <input
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                // Vorbelegte 0 beim Antippen markieren: Die erste Ziffer ersetzt sie (auf dem Handy musste man sie erst löschen).
-                onFocus={(e) => { const field = e.currentTarget; requestAnimationFrame(() => { if (document.activeElement === field && Number(field.value) === 0) field.select(); }); }}
-                value={editing.gross}
-                onChange={(e) => {
-                  const gross = Number(e.target.value);
-                  const net = round2(gross / (1 + editing.vatRate / 100));
+              <ZahlFeld
+                geld
+                aria-invalid={falsch("gross")}
+                wert={editing.gross}
+                setWert={(wert) => {
+                  const gross = wert ?? 0;
+                  // Unlesbarer Betrag: Netto bleibt leer, sonst wäre auch dieses Feld „falsch“.
+                  const net = round2((gross || 0) / (1 + editing.vatRate / 100));
                   setEditing({
                     ...editing,
                     gross,
                     net,
-                    vat: round2(gross - net),
+                    vat: round2((gross || 0) - net),
                   });
                 }}
               />
             </label>
-            <CurrencyFields value={{currency: editing.currency || "EUR", exchangeRate: editing.exchangeRate, exchangeRateSource: editing.exchangeRateSource, gross: editing.gross, date: editing.date}}
+            <CurrencyFields kursFehlt={falsch("exchangeRate")} value={{currency: editing.currency || "EUR", exchangeRate: editing.exchangeRate, exchangeRateSource: editing.exchangeRateSource, gross: editing.gross, date: editing.date}}
               onChange={patch => setEditing(current => current ? {...current, ...patch} : current)} />
             <PaymentSelect value={editing.paymentType} onChange={paymentType => setEditing({...editing, paymentType, paidBy:paymentPayer(paymentType)})} />
             {editing.category === "Tanken" && (
@@ -266,29 +271,19 @@ export function Expenses({
                 </label>
                 <label>
                   Liter
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={editing.fuelLiters || ""}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        fuelLiters: Number(e.target.value),
-                      })
-                    }
+                  <ZahlFeld
+                    nachkomma={3}
+                    aria-invalid={falsch("fuelLiters")}
+                    wert={editing.fuelLiters}
+                    setWert={(wert) => setEditing({ ...editing, fuelLiters: wert ?? 0 })}
                   />
                 </label>
                 <label>
                   Kilometerstand
-                  <input
-                    type="number"
-                    value={editing.odometer || ""}
-                    onChange={(e) =>
-                      setEditing({
-                        ...editing,
-                        odometer: Number(e.target.value),
-                      })
-                    }
+                  <ZahlFeld
+                    aria-invalid={falsch("odometer")}
+                    wert={editing.odometer}
+                    setWert={(wert) => setEditing({ ...editing, odometer: wert ?? 0 })}
                   />
                 </label>
                 <label>
@@ -296,7 +291,7 @@ export function Expenses({
                   <input
                     disabled
                     value={
-                      editing.fuelLiters
+                      editing.fuelLiters && editing.gross
                         ? euro(editing.gross / editing.fuelLiters)
                         : "–"
                     }
@@ -326,6 +321,7 @@ export function Expenses({
               <label>
                 Rechnungsnummer
                 <input
+                  aria-invalid={falsch("invoiceNumber")}
                   value={editing.invoiceNumber || ""}
                   onChange={(e) =>
                     setEditing({ ...editing, invoiceNumber: e.target.value })
@@ -334,13 +330,11 @@ export function Expenses({
               </label>
               <label>
                 Netto ({editing.currency && editing.currency !== "EUR" ? editing.currency : "€"})
-                <input
-                  type="number"
-                  step="0.01"
-                  value={editing.net}
-                  onChange={(e) =>
-                    setEditing({ ...editing, net: Number(e.target.value) })
-                  }
+                <ZahlFeld
+                  geld
+                  aria-invalid={falsch("net")}
+                  wert={editing.net}
+                  setWert={(wert) => setEditing({ ...editing, net: wert ?? 0 })}
                 />
               </label>
               <label>
@@ -350,8 +344,8 @@ export function Expenses({
                   onChange={(e) => {
                     touched.current.add("vatRate");
                     const vatRate = Number(e.target.value);
-                    const net = round2(editing.gross / (1 + vatRate / 100));
-                    setEditing({ ...editing, vatRate, net, vat: round2(editing.gross - net) });
+                    const gross = editing.gross || 0, net = round2(gross / (1 + vatRate / 100));
+                    setEditing({ ...editing, vatRate, net, vat: round2(gross - net) });
                   }}
                 >
                   <option value="0">0 %</option>
@@ -363,7 +357,7 @@ export function Expenses({
                 Umsatzsteuer
                 <input
                   disabled
-                  value={round2(editing.gross - editing.net).toLocaleString("de-DE", { style: "currency", currency: editing.currency || "EUR" })}
+                  value={round2((editing.gross || 0) - (editing.net || 0)).toLocaleString("de-DE", { style: "currency", currency: editing.currency || "EUR" })}
                 />
               </label>
               <label>
@@ -385,24 +379,18 @@ export function Expenses({
               </label>
               <label>
                 Dienstlicher Anteil (%)
-                <input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={editing.businessShare}
-                  onChange={(e) =>
-                    setEditing({
-                      ...editing,
-                      businessShare: Number(e.target.value),
-                    })
-                  }
+                <ZahlFeld
+                  nullZeigen
+                  aria-invalid={falsch("businessShare")}
+                  wert={editing.businessShare}
+                  setWert={(wert) => setEditing({ ...editing, businessShare: wert ?? 0 })}
                 />
               </label>
               </div>
             </details>
           </div>
           <div className="expense-side">
-            <ReceiptLinkFields value={editing} onChange={patch=>setEditing({...editing,...patch})} trips={state.trips} travelLabel="Reisezuordnung" compact innendienst={state.settings.staffRole === "innendienst"} />
+            <ReceiptLinkFields falsch={problem?.feld} value={editing} onChange={patch=>setEditing({...editing,...patch})} trips={state.trips} travelLabel="Reisezuordnung" compact innendienst={state.settings.staffRole === "innendienst"} />
             {mileageConflict && (
               <div className="error-box">
                 <AlertTriangle />
@@ -413,7 +401,8 @@ export function Expenses({
             )}
           </div>
           </div>
-          <div className="modal-actions">
+          <div className="modal-actions" data-einmal>
+            {problem && <FormProblem text={problem.text} />}
             <BatchCount count={batch} noun={["Kostenposition", "Kostenpositionen"]} />
             {state.expenses.some((e) => e.id === editing.id) && <button className="ghost danger modal-delete" onClick={deleteEditing}><Trash2 size={16} /> Löschen</button>}
             <button className="ghost" onClick={() => setEditing(null)}>

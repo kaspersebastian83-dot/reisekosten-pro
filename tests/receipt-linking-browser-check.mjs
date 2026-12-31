@@ -10,7 +10,7 @@ import path from 'node:path';
 import { closeStatementInBrowser } from './close-statement-browser.mjs';
 import { databases, storedState } from './helpers/browser-state.mjs';
 const require = createRequire(import.meta.url);
-const engines = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engines = require('./helpers/playwright-tempo.cjs');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = path.resolve('dist');
 const server = http.createServer(async (req,res) => {
@@ -110,8 +110,8 @@ try {
         await modal.getByRole('button',{name:'Zuordnung bestätigen',exact:true}).click();await save();s=await waitState(page,s=>s?.expenses.length===5);assert.equal(s.expenses[4].tripId,'trip-b');assert.deepEqual(s.statements[0],frozen);
       });
       await check(`${engine} ${viewport.width}: exact file and invoice duplicates cannot create a second expense`,async()=>{
-        await begin(1);await fields({project:'',start:'',end:''});await save();await page.getByText('Diese Rechnung ist bereits als Ausgabe erfasst.',{exact:false}).waitFor();assert.equal((await state(page)).expenses.length,5);await modal.getByRole('button',{name:'Schließen',exact:true}).click();
-        await begin(6);await fields({project:'',start:'',end:''});await save();await page.getByText('Diese Rechnung ist bereits als Ausgabe erfasst.',{exact:false}).waitFor();assert.equal((await state(page)).expenses.length,5);await modal.getByRole('button',{name:'Schließen',exact:true}).click();
+        await begin(1);await fields({project:'',start:'',end:''});await save();await page.getByText('Diese Rechnung ist bereits als Ausgabe erfasst.',{exact:false}).waitFor();assert.equal((await state(page)).expenses.length,5);await modal.getByRole('button',{name:'Schließen',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Verwerfen',exact:true}).click();
+        await begin(6);await fields({project:'',start:'',end:''});await save();await page.getByText('Diese Rechnung ist bereits als Ausgabe erfasst.',{exact:false}).waitFor();assert.equal((await state(page)).expenses.length,5);await modal.getByRole('button',{name:'Schließen',exact:true}).click();await page.getByRole('alertdialog').getByRole('button',{name:'Verwerfen',exact:true}).click();
       });
       await check(`${engine} ${viewport.width}: trip costs, local receipt view, reassign/detach and stable references`,async()=>{
         // Kosten einer Reise stehen in der Zeitleiste am Rechnungstag; Beleg und Zuordnung im Kostenfenster.

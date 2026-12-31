@@ -20,11 +20,11 @@ import { exportCsv, exportExcel, exportPdf, printPdf, exportZip, correctionExpor
 import { DayDetails, MonthDetails } from "./calculation-details";
 import { openInboxItems } from "../lib/entry-removal";
 import type { TimelineFilter } from "../lib/month-timeline";
-import { anzahl, dateDe, duration, euro, uid } from "./shared";
+import { Rueckfrage, anzahl, dateDe, duration, euro, uid, type Notify } from "./shared";
 
 function MonthChecks({state, month, update, notify, viewRules, showIssues, startInbox}: {
   state: AppState; month: string;
-  update: (f: (s: AppState) => AppState) => void; notify: (s: string) => void;
+  update: (f: (s: AppState) => AppState) => void; notify: Notify;
   viewRules: () => void;
   /** Passende Einträge in der Zeitleiste zeigen. */
   showIssues: (filter: TimelineFilter) => void;
@@ -121,7 +121,7 @@ export function Statements({
   month: string;
   statement: ReturnType<typeof buildStatement>;
   update: (f: (s: AppState) => AppState) => void;
-  notify: (s: string) => void;
+  notify: Notify;
   startEntry: (kind: "trip" | "Hotel" | "Parken") => void;
   openCapture: () => void;
   viewRules: () => void;
@@ -138,6 +138,7 @@ export function Statements({
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter | null>(null);
   useEffect(() => setTimelineFilter(null), [month]);
   const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [statusFrage, setStatusFrage] = useState<ReviewStatus | null>(null);
   const [correctionSaving, setCorrectionSaving] = useState(false);
   const [correctionError, setCorrectionError] = useState("");
   const [pdfWorking, setPdfWorking] = useState(false);
@@ -168,7 +169,7 @@ export function Statements({
     if (pdfBusy.current) return;
     pdfBusy.current = true; setPdfWorking(true);
     try { await (print ? printPdf : exportPdf)(statement, exportState, number, exportContext); }
-    catch (error) { notify(error instanceof MissingReceiptImageError ? error.message : "Die PDF konnte nicht erstellt werden. Bitte erneut versuchen; die Abrechnung bleibt gespeichert."); }
+    catch (error) { notify(error instanceof MissingReceiptImageError ? error.message : "Die PDF konnte nicht erstellt werden. Bitte erneut versuchen; die Abrechnung bleibt gespeichert.", undefined, "fehler"); }
     finally { pdfBusy.current = false; setPdfWorking(false); }
   };
   // Abgeschlossene Abrechnung: „Abrechnung weitergeben“ steht direkt unter dem Kopf statt am Seitenende (auf dem Handy lag
@@ -208,7 +209,7 @@ export function Statements({
             <FileSpreadsheet />
             Buchungsliste (CSV)
           </button>
-          <button onClick={() => void exportZip(statement, exportState, number, exportContext).catch((error) => notify(error instanceof MissingReceiptImageError ? error.message : "Das ZIP konnte nicht erstellt werden. Bitte erneut versuchen."))}>
+          <button onClick={() => void exportZip(statement, exportState, number, exportContext).catch((error) => notify(error instanceof MissingReceiptImageError ? error.message : "Das ZIP konnte nicht erstellt werden. Bitte erneut versuchen.", undefined, "fehler"))}>
             <Archive />
             ZIP + Belege
           </button>
@@ -422,7 +423,7 @@ export function Statements({
           {existing && <p>Freigabestatus: {existing.status}. {(() => { const closing = state.changes.filter(change => change.entityId === existing.id && change.field === 'Status' && (change.newValue === 'freigegeben' || (typeof change.newValue === 'object' && change.newValue !== null && 'status' in change.newValue && change.newValue.status === 'freigegeben'))).at(-1); return closing ? `Abgeschlossen am ${dateDe(closing.changedAt.slice(0,10))}.` : existing.locked ? 'Historisches Abschlussdatum ist nicht gesondert gespeichert.' : ''; })()}</p>}
         </div>
         <div className="statement-actions">
-          {!historical && <button className="primary" disabled={correctionSaving || (!!comparison.baseline && !comparison.hasChanges && !comparison.limitations.length && !comparison.draft) || (!!comparison.draft && comparison.draftCurrent)} onClick={() => create()}>
+          {!historical && <button className="primary" data-einmal disabled={correctionSaving || (!!comparison.baseline && !comparison.hasChanges && !comparison.limitations.length && !comparison.draft) || (!!comparison.draft && comparison.draftCurrent)} onClick={() => create()}>
             <Save size={18} />
             {existing ? "Neue Version erstellen" : "Abrechnung erstellen"}
           </button>}
@@ -430,7 +431,7 @@ export function Statements({
             <select
               aria-label="Abrechnungsstatus"
               value={existing.status}
-              onChange={(e) => setStatus(e.target.value as ReviewStatus)}
+              onChange={(e) => { const status = e.target.value as ReviewStatus; if (existing.locked) setStatusFrage(status); else setStatus(status); }}
             >
               {!existing.locked && <><option>vollständig</option><option>zur Freigabe eingereicht</option></>}
               {!["vollständig", "zur Freigabe eingereicht", "storniert", "ausgezahlt"].includes(existing.status) && <option disabled>{existing.status}</option>}
@@ -438,6 +439,12 @@ export function Statements({
               <option>storniert</option>
             </select>
           )}
+          {/* Nach dem Abschluss gibt es von „ausgezahlt“ und „storniert“ keinen Weg zurück (changeStatementStatus). */}
+          {existing && statusFrage && <Rueckfrage nein="Nicht ändern" aufNein={() => setStatusFrage(null)}
+            titel={statusFrage === "storniert" ? "Abrechnung stornieren?" : "Als ausgezahlt markieren?"}
+            text={`${monthLabel(month)}, Version ${existing.version} ist abgeschlossen. ${statusFrage === "storniert" ? "Eine Stornierung lässt sich nicht zurücknehmen." : "Danach lässt sich der Status nur noch auf „storniert“ ändern."}`}
+            ja={statusFrage === "storniert" ? "Stornieren" : "Als ausgezahlt markieren"}
+            aufJa={() => { setStatusFrage(null); setStatus(statusFrage); notify(statusFrage === "storniert" ? "Abrechnung storniert." : "Abrechnung als ausgezahlt markiert."); }} />}
         </div>
       </section>
       {historical && <div className="notice" role="status">Historische Version {existing.version}: nur Ansicht und Export. Die gespeicherten Beträge, Tarife und Belege dieser ausgewählten Version werden verwendet.</div>}
